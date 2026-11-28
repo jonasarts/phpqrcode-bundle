@@ -28,12 +28,22 @@ use Symfony\Component\Security\Core\User\InMemoryUser;
  *
  * The "secured" environment additionally enables SecurityBundle (HTTP basic auth,
  * in-memory users) and sets `phpqrcode.access.role`, to cover the access check.
+ * The "custom" environment sets non-default `phpqrcode.default` values and
+ * imports the routes through the bundle's `routing.yaml`.
  */
 class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
     public const SECURED_ENV = 'secured';
+
+    /**
+     * Non-default `phpqrcode.default` values, routes imported via the bundle's
+     * documented `routing.yaml`.
+     */
+    public const CUSTOM_ENV = 'custom';
+
+    public const CUSTOM_DEFAULTS = ['level' => 'H', 'size' => 7, 'margin' => 0];
 
     public const ACCESS_ROLE = 'ROLE_QR';
 
@@ -60,6 +70,14 @@ class TestKernel extends Kernel
             'http_method_override' => false,
             'php_errors' => ['log' => true],
         ]);
+
+        if (self::CUSTOM_ENV === $this->environment) {
+            $container->extension('phpqrcode', [
+                'default' => self::CUSTOM_DEFAULTS,
+            ]);
+
+            return;
+        }
 
         if (self::SECURED_ENV !== $this->environment) {
             return;
@@ -95,6 +113,13 @@ class TestKernel extends Kernel
 
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
+        if (self::CUSTOM_ENV === $this->environment) {
+            // the way docs/01-install.md tells applications to register the routes
+            $routes->import('@PHPQRCodeBundle/src/Resources/config/routing.yaml');
+
+            return;
+        }
+
         $routes->import('@PHPQRCodeBundle/src/Controller/', 'attribute');
     }
 

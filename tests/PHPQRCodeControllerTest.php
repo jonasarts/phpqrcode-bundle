@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
 
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -38,6 +39,17 @@ final class PHPQRCodeControllerTest extends WebTestCase
         return self::createClient();
     }
 
+    /**
+     * GET the URL, assert HTTP 200 and return the body.
+     */
+    private function fetchOk(KernelBrowser $client, string $url): string
+    {
+        $client->request('GET', $url);
+        self::assertSame(200, $client->getResponse()->getStatusCode(), $url);
+
+        return (string) $client->getResponse()->getContent();
+    }
+
     public function testPngDefaultRoute(): void
     {
         $client = $this->browser();
@@ -52,15 +64,21 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertTrue($response->headers->hasCacheControlDirective('public'));
     }
 
-    public function testPngParameterizedRoute(): void
+    /**
+     * Non-default path values (the config defaults are Q/4/3), compared
+     * byte-for-byte with the service output: catches ignored or swapped
+     * level/size/margin.
+     */
+    public function testPngParameterizedRoutePassesPathValues(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png/Q/4/3?text=Test');
+        $client->request('GET', '/qr/png/H/6/0?text=Test');
 
         $response = $client->getResponse();
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/png', $response->headers->get('Content-Type'));
+        self::assertSame((new PHPQRCode())->generatePNG('Test', 'H', 6, 0)->getContent(), $response->getContent());
     }
 
     public function testSvgDefaultRoute(): void
@@ -75,15 +93,38 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertStringContainsString('<svg', (string) $response->getContent());
     }
 
-    public function testSvgParameterizedRoute(): void
+    public function testSvgParameterizedRoutePassesPathValues(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/svg/Q/4/3?text=Test');
+        $client->request('GET', '/qr/svg/M/2/1?text=Test');
 
         $response = $client->getResponse();
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/svg+xml', $response->headers->get('Content-Type'));
+        self::assertSame((new PHPQRCode())->generateSVG('Test', 'M', 2, 1)->getContent(), $response->getContent());
+    }
+
+    /**
+     * The configured `phpqrcode.default` values must reach the default routes
+     * (routes registered through the bundle's routing.yaml).
+     */
+    public function testDefaultRoutesUseConfiguredDefaults(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::CUSTOM_ENV]);
+        ['level' => $level, 'size' => $size, 'margin' => $margin] = TestKernel::CUSTOM_DEFAULTS;
+        $service = new PHPQRCode();
+
+        self::assertSame($service->generatePNG('Configured', $level, $size, $margin)->getContent(), $this->fetchOk($client, '/qr/png?text=Configured'));
+        self::assertSame($service->generateSVG('Configured', $level, $size, $margin)->getContent(), $this->fetchOk($client, '/qr/svg?text=Configured'));
+    }
+
+    public function testParameterizedRoutesWorkViaRoutingYaml(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::CUSTOM_ENV]);
+        $client->request('GET', '/qr/png/Q/4/3?text=Test');
+
+        self::assertSame(200, $client->getResponse()->getStatusCode());
     }
 
     public function testInvalidLevelReturns404(): void
@@ -94,20 +135,51 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(404, $client->getResponse()->getStatusCode());
     }
 
-    public function testOutOfRangeSizeReturns400(): void
+    /**
+     * @return iterable<string, array{string, int, int, int}>
+     */
+    public static function sizeAndMarginBounds(): iterable
     {
-        $client = $this->browser();
-        $client->request('GET', '/qr/png/Q/99/3?text=Test');
-
-        self::assertSame(400, $client->getResponse()->getStatusCode());
+        foreach (['png', 'svg'] as $format) {
+            yield $format.' size 0' => [$format, 0, 3, 400];
+            yield $format.' size 1' => [$format, 1, 3, 200];
+            yield $format.' size 10' => [$format, 10, 3, 200];
+            yield $format.' size 11' => [$format, 11, 3, 400];
+            yield $format.' margin 0' => [$format, 4, 0, 200];
+            yield $format.' margin 100' => [$format, 4, 100, 200];
+            yield $format.' margin 101' => [$format, 4, 101, 400];
+        }
     }
 
-    public function testOutOfRangeMarginReturns400(): void
+    #[DataProvider('sizeAndMarginBounds')]
+    public function testSizeAndMarginBounds(string $format, int $size, int $margin, int $expectedStatus): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png/Q/4/101?text=Test');
+        $client->request('GET', sprintf('/qr/%s/L/%d/%d?text=Test', $format, $size, $margin));
 
-        self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertSame($expectedStatus, $client->getResponse()->getStatusCode());
+    }
+
+    public function testMatchingEtagReturns304(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png?text=Cache');
+
+        $etag = $client->getResponse()->getEtag();
+        self::assertNotNull($etag);
+
+        $client->request('GET', '/qr/png?text=Cache', server: ['HTTP_IF_NONE_MATCH' => $etag]);
+
+        self::assertSame(304, $client->getResponse()->getStatusCode());
+        self::assertSame('', $client->getResponse()->getContent());
+    }
+
+    public function testForeignEtagReturns200(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png?text=Cache', server: ['HTTP_IF_NONE_MATCH' => '"not-the-etag"']);
+
+        self::assertSame(200, $client->getResponse()->getStatusCode());
     }
 
     /**
@@ -131,10 +203,22 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(400, $client->getResponse()->getStatusCode());
     }
 
-    public function testOverlongTextReturns400(): void
+    /**
+     * max_text_length defaults to 1500 bytes. Uppercase text at level L uses
+     * the alphanumeric mode (4296 chars), so the QR capacity does not interfere.
+     */
+    public function testTextAtMaxLengthIsRendered(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png?text='.str_repeat('A', 2000));
+        $client->request('GET', '/qr/png/L/1/0?text='.str_repeat('A', 1500));
+
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+    }
+
+    public function testTextAboveMaxLengthReturns400(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png/L/1/0?text='.str_repeat('A', 1501));
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
     }
@@ -169,18 +253,31 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $client->getResponse()->getStatusCode());
     }
 
-    public function testAccessRoleRejectsAnonymousRequest(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function allRoutes(): iterable
+    {
+        yield 'png default' => ['/qr/png?text=Test'];
+        yield 'svg default' => ['/qr/svg?text=Test'];
+        yield 'png parameterized' => ['/qr/png/Q/4/3?text=Test'];
+        yield 'svg parameterized' => ['/qr/svg/Q/4/3?text=Test'];
+    }
+
+    #[DataProvider('allRoutes')]
+    public function testAccessRoleRejectsAnonymousRequest(string $url): void
     {
         $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
-        $client->request('GET', '/qr/png?text=Test');
+        $client->request('GET', $url);
 
         self::assertSame(401, $client->getResponse()->getStatusCode());
     }
 
-    public function testAccessRoleRejectsUserWithoutRole(): void
+    #[DataProvider('allRoutes')]
+    public function testAccessRoleRejectsUserWithoutRole(string $url): void
     {
         $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
-        $client->request('GET', '/qr/svg?text=Test', server: ['PHP_AUTH_USER' => 'denied', 'PHP_AUTH_PW' => 'secret']);
+        $client->request('GET', $url, server: ['PHP_AUTH_USER' => 'denied', 'PHP_AUTH_PW' => 'secret']);
 
         self::assertSame(403, $client->getResponse()->getStatusCode());
     }

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Integration tests that would catch regressions the line coverage missed:
+  parameterized routes with non-default values (byte-compared with the
+  service), configured defaults reaching the default routes (new `custom`
+  test-kernel environment, routes imported via the bundle's `routing.yaml`),
+  `If-None-Match` → 304 / 200, size and margin bounds on both formats, the
+  1500/1501-byte text limit, and the access role (401/403) on all four routes.
+- CI runs the integration suite on the same matrix as the unit suite
+  (PHP 8.3/8.4/8.5 × highest/lowest dependencies).
+
 ### Deprecated
 
 - Extending `PHPQRCode` (service) and `PHPQRCodeController` is deprecated: both
