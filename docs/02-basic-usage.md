@@ -17,7 +17,7 @@ within a controller:
 ```
 
 Both methods accept optional background and foreground colors as `0xRRGGBB`
-integers (these are now applied to the rendered code):
+integers:
 
 ```php
     // red foreground on a white background
@@ -37,6 +37,25 @@ The method defaults (level `Q`, size `4`, margin `3`) are the same as the
 bundle's configuration defaults. Note that `phpqrcode.default.*` only applies to
 the default routes (`/qr/png`, `/qr/svg`); when you call the service directly,
 pass the values you want explicitly.
+
+### Caching of service responses
+
+The returned `Response` is cacheable by anyone: `Cache-Control: public,
+max-age=86400` plus an `ETag`. That is fine for content that may be public,
+but **not** for user-specific or secret content (e.g. a TOTP provisioning
+`otpauth://` URI): a proxy or CDN could store it and serve it to other users.
+In that case adjust the response before returning it:
+
+```php
+    $response = $qrc->generatePNG($otpauthUri);
+    $response->setPrivate();
+    $response->headers->addCacheControlDirective('no-store');
+
+    return $response;
+```
+
+The bundle's own routes switch to `private` automatically when
+`phpqrcode.access.role` is set.
 
 As pure HTML tags (if routes are registered)
 ```html

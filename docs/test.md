@@ -76,14 +76,26 @@ rewrite and the colour fix work:
   default-black; a stronger blue-on-yellow case proves *both* colours are
   wired independently (no coincidental default), and the defaults still render
   black-on-white.
-- **ECC level:** `L`/`M`/`Q`/`H` actually change the output, the setter is
-  case-insensitive, and an invalid level falls back to `L`.
+- **ECC level:** `L` and `H` produce different output, the `level` argument
+  is case-insensitive, and an invalid level falls back to `L`.
 - **Edge cases:** `margin = 0` still produces a decodable code; the ETag is
   deterministic for equal input and differs for different input.
+- **SVG background:** one `<rect>` covering the viewBox below the modules, no
+  light-module paths, and the markup size does not grow with the quiet zone.
+
+`Output/QRMarkupSVGWithBackgroundTest` covers the internal SVG output class:
+a `#rrggbb` background draws the rect; anything else (named colours, short
+hex, injected markup, arrays) draws none.
 
 `BundleExtensionTest` covers the DI layer (`configure()` + `loadExtension()`):
-default and overridden config parameters, the `PHPQRCodeInterface` alias, the
-controller service registration and the pinned `phpqrcode` extension alias.
+default and overridden config parameters, the margin bound (100 accepted, 101
+rejected), service defaults equal to the configuration defaults, the
+`PHPQRCodeInterface` alias, the controller service registration, the pinned
+`phpqrcode` extension alias and `getPath()` (package root, so
+`@PHPQRCodeBundle/src/...` resolves).
+
+`Compiler/AccessRoleRequiresSecurityPassTest` covers the compiler pass that
+fails the build when `phpqrcode.access.role` is set without SecurityBundle.
 
 Run only the unit suite:
 
@@ -96,14 +108,31 @@ vendor/bin/phpunit --testsuite unit
 ### integration — `tests/PHPQRCodeControllerTest.php`
 
 Functional tests that boot the minimal `tests/TestKernel.php` (FrameworkBundle
-+ this bundle, routes imported from the controller) and drive the HTTP routes
-with a `WebTestCase` client:
++ this bundle) and drive the HTTP routes with a `WebTestCase` client. The kernel
+has four environments:
 
-- `/qr/png`, `/qr/png/{level}/{size}/{margin}`, `/qr/svg`, `/qr/svg/...` return
-  `200` with the correct `Content-Type`, non-empty body, PNG magic bytes /
-  `<svg>` markup and the `public` cache header.
-- Input hardening: an invalid `level` returns `404` (route requirement), an
-  out-of-range `size` returns `400`, and an over-long `?text=` returns `400`.
+| Environment | Purpose |
+|---|---|
+| `test` | default config, routes imported from the controller |
+| `custom` | non-default `phpqrcode.default` (H/7/0), routes imported via the bundle's `routing.yaml` |
+| `secured` | SecurityBundle (HTTP basic, in-memory users) and `phpqrcode.access.role` |
+| `misconfigured` | `access.role` without SecurityBundle — booting must fail |
+
+Covered:
+
+- All four routes return `200` with the correct `Content-Type` and body; the
+  parameterized routes pass their path values (byte-compared with the service
+  for non-default values), and the default routes use the configured defaults.
+- Caching: `public` without access role; `If-None-Match` with the ETag → `304`,
+  with a foreign ETag → `200`.
+- Input hardening: invalid `level` → `404` (route requirement); size `0`/`11`
+  and margin `101` → `400`, size `1`/`10` and margin `0`/`100` → `200` (PNG and
+  SVG); `?text=` missing, empty or whitespace-only → `400`; 1500 bytes render,
+  1501 → `400`; text exceeding the QR capacity of the level (e.g. 1400 bytes at
+  `H`) → `400`.
+- Access role (`secured`): anonymous → `401` and user without the role → `403`
+  on all four routes, user with the role → `200` with `Cache-Control: private`.
+- `misconfigured`: booting throws an `InvalidConfigurationException`.
 
 Run only the integration suite:
 

@@ -66,6 +66,16 @@ phpqrcode:
 > `access.role` requires `symfony/security-bundle` with a firewall covering the
 > `/qr` routes; without SecurityBundle the container build fails with a clear
 > error instead of every request ending in HTTP 500.
+>
+> If you protect `/qr` only through your firewall / `access_control`, set
+> `phpqrcode.access.role` as well: otherwise the responses stay
+> `Cache-Control: public` and a shared cache may store them.
+>
+> Every new `?text=` value is rendered from scratch (roughly 0.1–0.3 s of CPU
+> per request at the maximum text length), and caches don't help against
+> changing input. On public routes, add a rate limit for `/qr/*`, e.g. with
+> `symfony/rate-limiter` or at the reverse proxy, and keep
+> `limits.max_text_length` as low as your use case allows.
 
 ## That's it
 

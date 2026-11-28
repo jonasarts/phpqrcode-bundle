@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for 1500 bytes of text at level `L`, 1.50 MB → 156 KB at margin 100 and
   345 KB → 147 KB at margin 4. This removes the response-size amplification
   of large margins on the public SVG routes.
+- Docs: caching of service responses (and how to make them private for
+  secret content such as TOTP URIs), rate limiting for public `/qr` routes,
+  `access.role` together with firewall-only protection, and an up-to-date
+  description of the test suites in `docs/test.md`.
 
 ### Deprecated
 
@@ -37,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are marked `@final` and will become `final` in 9.0. Type-hint and decorate
   `PHPQRCodeInterface`, or write your own controller on top of it. Symfony's
   `DebugClassLoader` reports a deprecation when a subclass is loaded.
+- Planned for 9.0: `margin` will be limited to a much lower maximum than 100
+  (the QR specification asks for a quiet zone of 4 modules), and the service
+  will no longer set a public cache policy on its responses (caching becomes
+  the controller's decision).
 
 ## [8.1.0] - 2026-11-28
 
