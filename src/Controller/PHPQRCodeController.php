@@ -21,6 +21,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * HTTP routes rendering QR codes (/qr/png, /qr/svg).
+ *
+ * @final since 8.2, will be final in 9.0; write your own controller and use
+ *        PHPQRCodeInterface instead of extending this class
+ */
 #[Route('/qr')]
 class PHPQRCodeController extends AbstractController
 {

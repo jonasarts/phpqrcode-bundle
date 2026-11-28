@@ -26,6 +26,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Thin wrapper around chillerlan/php-qrcode (v6) that renders a QR code
  * straight into an HTTP Response.
+ *
+ * @final since 8.2, will be final in 9.0; type-hint and decorate
+ *        PHPQRCodeInterface instead of extending this class
  */
 class PHPQRCode implements PHPQRCodeInterface
 {
