@@ -37,7 +37,8 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 
 ## Conventions
 
-- Test suites: `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`) and
+- Test suites: `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`,
+  `tests/Controller`) and
   `integration` (`tests/PHPQRCodeControllerTest.php`, boots a test kernel and
   drives the HTTP routes). `composer test` = unit; `composer test-integration` =
   integration.

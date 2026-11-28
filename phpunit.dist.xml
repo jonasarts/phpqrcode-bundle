@@ -17,6 +17,7 @@
         <testsuite name="unit">
             <directory>tests/PHPQRCode</directory>
             <directory>tests/DependencyInjection</directory>
+            <directory>tests/Controller</directory>
         </testsuite>
         <!-- Integration tests: boot the TestKernel and exercise the HTTP routes -->
         <testsuite name="integration">

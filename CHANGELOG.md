@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stricter configuration: `phpqrcode.access.role` must be `null` or a
   non-empty string (e.g. `true`, `1` or `''` are rejected), and
   `limits.max_text_length` is capped at 2953 (no QR code holds more bytes).
+- The routes derive a weak ETag from the request (format, level, size, margin,
+  text) and answer a matching `If-None-Match` with 304 **before** rendering;
+  previously the ETag was a hash of the rendered image, so a revalidation cost
+  a full render. Cache headers are the same on 200 and 304.
 - SVG output paints the background as one `<rect>` covering the whole image
   instead of one path segment per light module (`drawLightModules: false`).
   The image looks the same, but the markup no longer grows with the quiet zone:

@@ -55,7 +55,9 @@ In that case adjust the response before returning it:
 ```
 
 The bundle's own routes switch to `private` automatically when
-`phpqrcode.access.role` is set.
+`phpqrcode.access.role` is set. They also use a weak ETag derived from the
+request (format, level, size, margin, text), so a revalidation
+(`If-None-Match`) is answered with `304` without rendering the code again.
 
 As pure HTML tags (if routes are registered)
 ```html

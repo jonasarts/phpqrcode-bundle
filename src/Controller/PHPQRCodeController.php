@@ -48,7 +48,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
         $this->assertValidParams($size, $margin);
 
-        return $this->respond($this->renderQrCode('png', $text, $level, $size, $margin), $request);
+        return $this->qrResponse($request, 'png', $text, $level, $size, $margin);
     }
 
     #[Route('/png', name: 'qrcode_png_default')]
@@ -58,10 +58,7 @@ class PHPQRCodeController extends AbstractController
 
         $text = $this->resolveText($request);
 
-        return $this->respond(
-            $this->renderQrCode('png', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
-            $request
-        );
+        return $this->qrResponse($request, 'png', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin);
     }
 
     #[Route('/svg/{level}/{size}/{margin}', name: 'qrcode_svg', requirements: ['level' => 'L|M|Q|H', 'size' => '\d+', 'margin' => '\d+'])]
@@ -72,7 +69,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
         $this->assertValidParams($size, $margin);
 
-        return $this->respond($this->renderQrCode('svg', $text, $level, $size, $margin), $request);
+        return $this->qrResponse($request, 'svg', $text, $level, $size, $margin);
     }
 
     #[Route('/svg', name: 'qrcode_svg_default')]
@@ -82,10 +79,7 @@ class PHPQRCodeController extends AbstractController
 
         $text = $this->resolveText($request);
 
-        return $this->respond(
-            $this->renderQrCode('svg', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
-            $request
-        );
+        return $this->qrResponse($request, 'svg', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin);
     }
 
     /**
@@ -150,18 +144,40 @@ class PHPQRCodeController extends AbstractController
     }
 
     /**
-     * Honour conditional requests (304) for the cacheable QR response.
+     * Build the QR response, answering conditional requests (304) before
+     * rendering: the ETag is derived from the inputs, so a revalidation costs
+     * no rendering. It is weak because it promises equivalent content (the
+     * same QR code), not byte-identical markup across bundle versions.
      *
-     * With an access role the response must not be stored by shared caches
-     * (proxy/CDN), which would otherwise serve it to users without the role.
+     * @param 'png'|'svg' $format
      */
-    private function respond(Response $response, Request $request): Response
+    private function qrResponse(Request $request, string $format, string $text, string $level, int $size, int $margin): Response
     {
-        if (null !== $this->accessRole) {
-            $response->setPrivate();
+        $etag = hash('xxh128', implode("\n", [$format, $level, $size, $margin, $text]));
+
+        $notModified = $this->applyCachePolicy(new Response(), $etag);
+        if ($notModified->isNotModified($request)) {
+            return $notModified;
         }
 
-        $response->isNotModified($request);
+        return $this->applyCachePolicy($this->renderQrCode($format, $text, $level, $size, $margin), $etag);
+    }
+
+    /**
+     * Same cache headers on 200 and 304. With an access role the response must
+     * not be stored by shared caches (proxy/CDN), which would otherwise serve
+     * it to users without the role.
+     */
+    private function applyCachePolicy(Response $response, string $etag): Response
+    {
+        $response->setEtag($etag, true);
+        $response->setMaxAge(86400);
+
+        if (null !== $this->accessRole) {
+            $response->setPrivate();
+        } else {
+            $response->setPublic();
+        }
 
         return $response;
     }

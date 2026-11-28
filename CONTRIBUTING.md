@@ -45,7 +45,8 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   Field order/format is owned by `composer normalize`; the bundle must pass
   `composer validate --strict` and `composer normalize --dry-run`.
 - **Layout**: tests in `tests/` (lowercase); PHPUnit config `phpunit.dist.xml`;
-  test suites `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`) and
+  test suites `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`,
+  `tests/Controller`) and
   `integration` (`tests/PHPQRCodeControllerTest.php`).
 - **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
   `test` (= `phpunit --testsuite unit`), `test-integration`; additionally (local

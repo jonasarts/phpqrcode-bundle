@@ -60,7 +60,7 @@ checks run against the working tree, not only the staged content.
 
 The suites are defined in `phpunit.dist.xml`.
 
-### unit — `tests/PHPQRCode/` and `tests/DependencyInjection/`
+### unit — `tests/PHPQRCode/`, `tests/DependencyInjection/` and `tests/Controller/`
 
 Pure unit tests. No Symfony kernel is booted.
 
@@ -96,6 +96,11 @@ rejected), service defaults equal to the configuration defaults, the
 
 `Compiler/AccessRoleRequiresSecurityPassTest` covers the compiler pass that
 fails the build when `phpqrcode.access.role` is set without SecurityBundle.
+
+`Controller/ConditionalRequestTest` instantiates the controller with a mocked
+service: a matching `If-None-Match` is answered with `304` without rendering,
+and the weak ETag is deterministic and changes with text, level, size, margin
+and format.
 
 Run only the unit suite:
 
