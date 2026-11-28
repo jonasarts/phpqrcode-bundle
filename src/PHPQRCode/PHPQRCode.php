@@ -63,7 +63,7 @@ class PHPQRCode implements PHPQRCodeInterface
         QRMatrix::M_FINDER_DOT_LIGHT,
     ];
 
-    public function generatePNG(string $text, string $level = 'L', int $size = 3, int $margin = 4, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
+    public function generatePNG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
     {
         $options = $this->buildOptions(QRGdImagePNG::class, $level, $size, $margin, $back_color, $fore_color, false);
         // PNG also needs an explicit background color
@@ -75,7 +75,7 @@ class PHPQRCode implements PHPQRCodeInterface
         return $this->toResponse($body, 'image/png', 'qrcode.png');
     }
 
-    public function generateSVG(string $text, string $level = 'L', int $size = 3, int $margin = 4, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
+    public function generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
     {
         $options = $this->buildOptions(QRMarkupSVG::class, $level, $size, $margin, $back_color, $fore_color, true);
         // connect the dark module paths for cleaner SVG markup

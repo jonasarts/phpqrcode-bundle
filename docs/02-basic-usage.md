@@ -29,9 +29,14 @@ integers (these are now applied to the rendered code):
 Method signatures:
 
 ```php
-    generatePNG(string $text, string $level = 'L', int $size = 3, int $margin = 4, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
-    generateSVG(string $text, string $level = 'L', int $size = 3, int $margin = 4, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
+    generatePNG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
+    generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
 ```
+
+The method defaults (level `Q`, size `4`, margin `3`) are the same as the
+bundle's configuration defaults. Note that `phpqrcode.default.*` only applies to
+the default routes (`/qr/png`, `/qr/svg`); when you call the service directly,
+pass the values you want explicitly.
 
 As pure HTML tags (if routes are registered)
 ```html

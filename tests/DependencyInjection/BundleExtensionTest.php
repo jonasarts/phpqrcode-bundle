@@ -97,6 +97,34 @@ final class BundleExtensionTest extends TestCase
         $this->load(['default' => ['margin' => 101]]);
     }
 
+    /**
+     * Calling the service without level/size/margin must render exactly what the
+     * default routes render with the bundle's configured defaults.
+     */
+    public function testServiceDefaultsMatchConfigurationDefaults(): void
+    {
+        $container = $this->load();
+        $level = $container->getParameter('phpqrcode.default.level');
+        $size = $container->getParameter('phpqrcode.default.size');
+        $margin = $container->getParameter('phpqrcode.default.margin');
+        self::assertIsString($level);
+        self::assertIsInt($size);
+        self::assertIsInt($margin);
+
+        $service = new PHPQRCode();
+
+        self::assertSame(
+            $service->generatePNG('defaults', $level, $size, $margin)->getContent(),
+            $service->generatePNG('defaults')->getContent(),
+            'PNG defaults',
+        );
+        self::assertSame(
+            $service->generateSVG('defaults', $level, $size, $margin)->getContent(),
+            $service->generateSVG('defaults')->getContent(),
+            'SVG defaults',
+        );
+    }
+
     public function testServiceAliasAndControllerAreRegistered(): void
     {
         $container = $this->load();

@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The service defaults of `generatePNG()` / `generateSVG()` now match the
+  bundle configuration defaults: level `Q`, size `4`, margin `3` (was `L`/3/4).
+  Callers that rely on the defaults get a slightly larger code with higher
+  error correction; pass the arguments explicitly to keep the old output.
 - `phpqrcode.default.margin` is now limited to 0–100, the same bound the
   parameterized routes enforce (a larger value now fails at container build
   instead of being used unchecked by the default routes).
