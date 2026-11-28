@@ -52,7 +52,7 @@ phpqrcode:
     default:
         level: Q          # L | M | Q | H
         size: 4           # 1 - 10
-        margin: 3         # quiet-zone modules
+        margin: 3         # quiet-zone modules, 0 - 100
     limits:
         max_text_length: 1500   # ?text= is rejected with HTTP 400 above this
     access:

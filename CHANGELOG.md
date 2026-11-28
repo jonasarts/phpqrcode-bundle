@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `phpqrcode.default.margin` is now limited to 0–100, the same bound the
+  parameterized routes enforce (a larger value now fails at container build
+  instead of being used unchecked by the default routes).
 - Lowered the PHP requirement to 8.3 (was 8.4). On PHP 8.3 Composer resolves
   Symfony 7.4; Symfony 8 still needs PHP 8.4. Rector targets the PHP 8.3
   language level and applies the 8.3 downgrade set (so 8.4-only syntax such as

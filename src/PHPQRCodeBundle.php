@@ -61,9 +61,10 @@ class PHPQRCodeBundle extends AbstractBundle
                             ->max(10)
                             ->defaultValue(4)
                         ->end()
-                        // margin (quiet zone modules)
+                        // margin (quiet zone modules) 0 - 100, same bound as the routes
                         ->integerNode('margin')
                             ->min(0)
+                            ->max(100)
                             ->defaultValue(3)
                         ->end()
                     ->end()

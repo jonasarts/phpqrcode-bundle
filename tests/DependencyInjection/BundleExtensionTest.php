@@ -18,6 +18,7 @@ use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -77,6 +78,23 @@ final class BundleExtensionTest extends TestCase
         self::assertSame(0, $container->getParameter('phpqrcode.default.margin'));
         self::assertSame(500, $container->getParameter('phpqrcode.limits.max_text_length'));
         self::assertSame('ROLE_USER', $container->getParameter('phpqrcode.access.role'));
+    }
+
+    public function testMarginUpperBoundMatchesTheRoutes(): void
+    {
+        $container = $this->load(['default' => ['margin' => 100]]);
+
+        self::assertSame(100, $container->getParameter('phpqrcode.default.margin'));
+    }
+
+    public function testMarginAboveRouteLimitIsRejected(): void
+    {
+        // the parameterized routes reject margin > 100 with HTTP 400; the
+        // configured default (used by the default routes) must obey the same bound
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/margin/');
+
+        $this->load(['default' => ['margin' => 101]]);
     }
 
     public function testServiceAliasAndControllerAreRegistered(): void
