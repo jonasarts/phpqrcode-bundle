@@ -15,9 +15,9 @@ namespace jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode;
 
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\QRGdImagePNG;
-use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\Output\QRMarkupSVGWithBackground;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -80,9 +80,13 @@ class PHPQRCode implements PHPQRCodeInterface
 
     public function generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
     {
-        $options = $this->buildOptions(QRMarkupSVG::class, $level, $size, $margin, $back_color, $fore_color, true);
+        $options = $this->buildOptions(QRMarkupSVGWithBackground::class, $level, $size, $margin, $back_color, $fore_color, true);
         // connect the dark module paths for cleaner SVG markup
         $options['connectPaths'] = true;
+        // one background rect instead of a path segment per light module
+        // (keeps the markup size independent of the quiet zone)
+        $options['drawLightModules'] = false;
+        $options['bgColor'] = $this->hexToString($back_color);
 
         $body = (new QRCode(new QROptions($options)))->render($text);
 

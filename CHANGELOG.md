@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   container build with a clear `InvalidConfigurationException` (compiler pass)
   instead of every `/qr` request ending in HTTP 500. `symfony/security-bundle`
   is listed under `suggest`.
+- SVG output paints the background as one `<rect>` covering the whole image
+  instead of one path segment per light module (`drawLightModules: false`).
+  The image looks the same, but the markup no longer grows with the quiet zone:
+  for 1500 bytes of text at level `L`, 1.50 MB → 156 KB at margin 100 and
+  345 KB → 147 KB at margin 4. This removes the response-size amplification
+  of large margins on the public SVG routes.
 
 ### Deprecated
 

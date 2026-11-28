@@ -126,6 +126,37 @@ final class PHPQRCodeTest extends TestCase
     /**
      * Without colour arguments the output must stay the conventional black-on-white.
      */
+    /**
+     * The SVG paints the background as one rect covering the whole viewBox
+     * (quiet zone included) instead of one path segment per light module, so
+     * the markup no longer grows with the quiet zone.
+     */
+    public function testSvgPaintsBackgroundAsSingleRectInsteadOfLightModules(): void
+    {
+        $body = (string) $this->service->generateSVG('background', 'L', 2, 4, 0xFFFF00, 0x0000FF)->getContent();
+
+        if (1 !== preg_match('/viewBox="0 0 (\d+) (\d+)"/', $body, $viewBox)) {
+            self::fail('SVG has no viewBox');
+        }
+
+        self::assertSame(1, substr_count($body, '<rect'), 'exactly one background rect');
+        self::assertStringContainsString(sprintf('<rect x="0" y="0" width="%s" height="%s" fill="#ffff00"/>', $viewBox[1], $viewBox[2]), $body);
+        self::assertDoesNotMatchRegularExpression('/class="[^"]*\blight\b/', $body, 'no light-module paths');
+        self::assertLessThan(strpos($body, '<path'), strpos($body, '<rect'), 'background is painted below the modules');
+        self::assertInstanceOf(SimpleXMLElement::class, simplexml_load_string($body));
+    }
+
+    public function testSvgSizeDoesNotGrowWithTheQuietZone(): void
+    {
+        $text = str_repeat('a', 1000);
+        $narrow = \strlen((string) $this->service->generateSVG($text, 'L', 1, 4)->getContent());
+        $wide = \strlen((string) $this->service->generateSVG($text, 'L', 1, 100)->getContent());
+
+        // only the coordinates get longer ("M101 101" vs "M5 5"); with one path
+        // segment per light module the wide variant was more than 5x larger
+        self::assertLessThan($narrow * 1.15, $wide, sprintf('margin 100: %d bytes, margin 4: %d bytes', $wide, $narrow));
+    }
+
     public function testPngDefaultsToBlackOnWhite(): void
     {
         $response = $this->service->generatePNG('default colors', 'L', 6, 1);
