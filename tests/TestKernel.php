@@ -45,6 +45,11 @@ class TestKernel extends Kernel
 
     public const CUSTOM_DEFAULTS = ['level' => 'H', 'size' => 7, 'margin' => 0];
 
+    /**
+     * `phpqrcode.access.role` without SecurityBundle: the build must fail.
+     */
+    public const MISCONFIGURED_ENV = 'misconfigured';
+
     public const ACCESS_ROLE = 'ROLE_QR';
 
     #[Override]
@@ -70,6 +75,14 @@ class TestKernel extends Kernel
             'http_method_override' => false,
             'php_errors' => ['log' => true],
         ]);
+
+        if (self::MISCONFIGURED_ENV === $this->environment) {
+            $container->extension('phpqrcode', [
+                'access' => ['role' => self::ACCESS_ROLE],
+            ]);
+
+            return;
+        }
 
         if (self::CUSTOM_ENV === $this->environment) {
             $container->extension('phpqrcode', [

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle;
 
+use jonasarts\Bundle\PHPQRCodeBundle\DependencyInjection\Compiler\AccessRoleRequiresSecurityPass;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -41,6 +42,14 @@ class PHPQRCodeBundle extends AbstractBundle
     public function getPath(): string
     {
         return \dirname(__DIR__);
+    }
+
+    #[Override]
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+
+        $container->addCompilerPass(new AccessRoleRequiresSecurityPass());
     }
 
     public function configure(DefinitionConfigurator $definition): void

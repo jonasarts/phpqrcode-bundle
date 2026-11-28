@@ -63,6 +63,9 @@ phpqrcode:
 > meant to be world-readable, set `phpqrcode.access.role` to an appropriate
 > role/attribute — every route then enforces it, and the responses are sent
 > as `Cache-Control: private` (no storage in shared caches such as proxies/CDNs).
+> `access.role` requires `symfony/security-bundle` with a firewall covering the
+> `/qr` routes; without SecurityBundle the container build fails with a clear
+> error instead of every request ending in HTTP 500.
 
 ## That's it
 

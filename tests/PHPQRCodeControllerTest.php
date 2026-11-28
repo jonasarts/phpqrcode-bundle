@@ -18,6 +18,7 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 
 final class PHPQRCodeControllerTest extends WebTestCase
 {
@@ -307,5 +308,13 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertTrue($response->headers->hasCacheControlDirective('private'));
         self::assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testAccessRoleWithoutSecurityBundleFailsAtBoot(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/security-bundle/');
+
+        self::bootKernel(['environment' => TestKernel::MISCONFIGURED_ENV]);
     }
 }

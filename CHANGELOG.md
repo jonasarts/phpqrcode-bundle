@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI runs the integration suite on the same matrix as the unit suite
   (PHP 8.3/8.4/8.5 × highest/lowest dependencies).
 
+### Changed
+
+- Setting `phpqrcode.access.role` without SecurityBundle now fails the
+  container build with a clear `InvalidConfigurationException` (compiler pass)
+  instead of every `/qr` request ending in HTTP 500. `symfony/security-bundle`
+  is listed under `suggest`.
+
 ### Deprecated
 
 - Extending `PHPQRCode` (service) and `PHPQRCodeController` is deprecated: both

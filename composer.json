@@ -37,6 +37,9 @@
         "symfony/css-selector": "^7.0 || ^8.0",
         "symfony/security-bundle": "^7.0 || ^8.0"
     },
+    "suggest": {
+        "symfony/security-bundle": "Required for phpqrcode.access.role (protect the /qr routes with a role)."
+    },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "autoload": {
