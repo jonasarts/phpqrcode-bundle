@@ -18,6 +18,7 @@ No external services are needed for the test suites.
 
 ```bash
 composer install
+composer hooks                  # once per clone: activate .githooks/pre-commit
 composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
 composer phpstan                # PHPStan
@@ -25,7 +26,11 @@ composer test                   # unit suite
 composer test-integration       # integration suite (boots a test kernel, HTTP routes)
 ```
 
-Apply autofixes with `composer cs` and `composer rector`. Always run
+Apply all autofixes with `composer fix` (Rector, then PHP-CS-Fixer; or
+individually with `composer rector` / `composer cs`), review them with
+`git diff`, and run `composer check` before committing. CI only reports — it
+never pushes fixes back. The pre-commit hook (`.githooks/pre-commit`) blocks
+commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 `composer normalize` after editing `composer.json`.
 
 ## Gold standard
@@ -43,7 +48,8 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
   test suites `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`) and
   `integration` (`tests/PHPQRCodeControllerTest.php`).
 - **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
-  `test` (= `phpunit --testsuite unit`), `test-integration`.
+  `test` (= `phpunit --testsuite unit`), `test-integration`; additionally (local
+  to this bundle) `fix`, `check` and `hooks`.
 - **Docs**: `docs/index.md`, `01-install.md`, `02-basic-usage.md`, `docs/test.md`;
   changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer).
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via

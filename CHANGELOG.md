@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the role → 403, user with the role → 200; a `secured` test-kernel environment
   enables SecurityBundle), the `margin` range check (→ 400) and the bundle's
   `getPath()`. Line and method coverage is now 100 %.
+- Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
+  `composer check` (all gates, report only), and a versioned pre-commit hook
+  (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
+  `composer hooks`).
 
 ### Changed
 

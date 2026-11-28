@@ -1,0 +1,38 @@
+#!/bin/sh
+#
+# Pre-commit gate: code style, Rector and PHPStan must be clean.
+#
+# Report only - this hook never changes files. On failure run `composer fix`,
+# review the result with `git diff`, stage what you want and commit again.
+#
+# Activate once per clone:  composer hooks
+# (= git config core.hooksPath .githooks)
+#
+# Note: the checks run against the working tree, not only the staged content.
+
+# Only gate commits that touch PHP or the tooling configuration.
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -qE '\.php$|^composer\.json$|^phpstan\.dist\.neon$'; then
+    exit 0
+fi
+
+status=0
+
+echo "pre-commit: composer cs-check"
+composer --quiet cs-check || status=1
+
+echo "pre-commit: composer rector-check"
+composer --quiet rector-check || status=1
+
+echo "pre-commit: composer phpstan"
+composer --quiet phpstan || status=1
+
+if [ "$status" -ne 0 ]; then
+    echo ""
+    echo "pre-commit: checks failed - commit aborted."
+    echo "  composer fix   # apply Rector + PHP-CS-Fixer"
+    echo "  git diff       # review the cleanups, then stage and commit again"
+    echo "  (PHPStan findings must be fixed by hand.)"
+    exit 1
+fi
+
+exit 0
