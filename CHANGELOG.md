@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of `public`, so shared caches (proxy/CDN) can no longer serve them to
   users without the role.
 
+### Fixed
+
+- Text that passes `max_text_length` but exceeds the QR capacity of the
+  requested error correction level (e.g. more than 1273 bytes at level `H`)
+  now returns HTTP 400 instead of HTTP 500.
+
 ### Added
 
 - Tests for the `phpqrcode.access.role` check (anonymous → 401, user without

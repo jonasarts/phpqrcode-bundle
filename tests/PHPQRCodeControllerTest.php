@@ -117,6 +117,36 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(400, $client->getResponse()->getStatusCode());
     }
 
+    /**
+     * Level H holds at most 1273 bytes in byte mode (lowercase text; uppercase
+     * would use the denser alphanumeric mode), below the default
+     * max_text_length (1500): text that passes the length check but exceeds the
+     * QR capacity must be a client error, not an HTTP 500.
+     */
+    public function testPngTextExceedingQrCapacityReturns400(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png/H/4/3?text='.str_repeat('a', 1400));
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+    }
+
+    public function testSvgTextExceedingQrCapacityReturns400(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/svg/H/4/3?text='.str_repeat('a', 1400));
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+    }
+
+    public function testTextAtQrCapacityIsRendered(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png/H/1/0?text='.str_repeat('a', 1273));
+
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+    }
+
     public function testAccessRoleRejectsAnonymousRequest(): void
     {
         $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);

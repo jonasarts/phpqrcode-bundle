@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\Controller;
 
+use chillerlan\QRCode\Data\QRCodeDataException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,7 +42,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
         $this->assertValidParams($size, $margin);
 
-        return $this->respond($this->qr->generatePNG($text, $level, $size, $margin), $request);
+        return $this->respond($this->renderQrCode('png', $text, $level, $size, $margin), $request);
     }
 
     #[Route('/png', name: 'qrcode_png_default')]
@@ -52,7 +53,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
 
         return $this->respond(
-            $this->qr->generatePNG($text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
+            $this->renderQrCode('png', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
             $request
         );
     }
@@ -65,7 +66,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
         $this->assertValidParams($size, $margin);
 
-        return $this->respond($this->qr->generateSVG($text, $level, $size, $margin), $request);
+        return $this->respond($this->renderQrCode('svg', $text, $level, $size, $margin), $request);
     }
 
     #[Route('/svg', name: 'qrcode_svg_default')]
@@ -76,7 +77,7 @@ class PHPQRCodeController extends AbstractController
         $text = $this->resolveText($request);
 
         return $this->respond(
-            $this->qr->generateSVG($text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
+            $this->renderQrCode('svg', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin),
             $request
         );
     }
@@ -118,6 +119,23 @@ class PHPQRCodeController extends AbstractController
 
         if ($margin < 0 || $margin > 100) {
             throw new BadRequestHttpException('Parameter "margin" must be between 0 and 100.');
+        }
+    }
+
+    /**
+     * Render the QR code; text that does not fit the requested ECC level (e.g.
+     * more than 1273 bytes at level H) is a client error, not an HTTP 500.
+     *
+     * @param 'png'|'svg' $format
+     */
+    private function renderQrCode(string $format, string $text, string $level, int $size, int $margin): Response
+    {
+        try {
+            return 'png' === $format
+                ? $this->qr->generatePNG($text, $level, $size, $margin)
+                : $this->qr->generateSVG($text, $level, $size, $margin);
+        } catch (QRCodeDataException $qrCodeDataException) {
+            throw new BadRequestHttpException(sprintf('Parameter "text" is too long for error correction level "%s".', $level), $qrCodeDataException);
         }
     }
 
