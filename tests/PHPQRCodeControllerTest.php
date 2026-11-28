@@ -24,16 +24,45 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 final class PHPQRCodeControllerTest extends WebTestCase
 {
     /**
-     * Booting the kernel registers an error/exception handler that the framework
-     * does not always restore; drop it so PHPUnit does not flag the test as risky
-     * for leaking a handler.
+     * @var callable|null exception handler active before the test
+     */
+    private $exceptionHandlerBefore;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->exceptionHandlerBefore = $this->currentExceptionHandler();
+    }
+
+    /**
+     * Booting the kernel registers Symfony's ErrorHandler as exception handler
+     * and does not remove it on shutdown (Symfony 7.0 does; newer versions and a
+     * kernel whose boot fails don't). Undo exactly what this test added, so
+     * PHPUnit does not flag the test as risky and no foreign handler is removed.
      */
     #[Override]
     protected function tearDown(): void
     {
+        parent::tearDown();
+
+        for ($i = 0; $i < 10 && $this->currentExceptionHandler() !== $this->exceptionHandlerBefore; ++$i) {
+            restore_exception_handler();
+        }
+    }
+
+    /**
+     * Read the active exception handler without changing it (get_exception_handler()
+     * needs PHP 8.5): set_exception_handler() pushes and returns the current one,
+     * restore_exception_handler() pops it back.
+     */
+    private function currentExceptionHandler(): ?callable
+    {
+        $handler = set_exception_handler(null);
         restore_exception_handler();
 
-        parent::tearDown();
+        return $handler;
     }
 
     private function browser(): KernelBrowser
