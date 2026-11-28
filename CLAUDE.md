@@ -13,9 +13,11 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   `symfony/yaml` stays in `require` (the bundle imports
   `Resources/config/services.yaml`).
 - PHP floor is **8.3** (deliberate deviation from the registry2 template, which
-  is on 8.4). Keep `php: >=8.3`, Rector `withPhpSets(php83: true)`, PHPStan
-  `phpVersion.min: 80300` and the PHP 8.3 CI jobs; no 8.4-only syntax
-  (new-without-parentheses, property hooks, asymmetric visibility, `array_find`…).
+  is on 8.4). Keep `php: >=8.3`, Rector `withPhpSets(php83: true)` plus
+  `withDowngradeSets(php83: true)`, PHPStan `phpVersion.min: 80300` and the
+  PHP 8.3 CI jobs; no 8.4-only syntax (new-without-parentheses, property hooks,
+  asymmetric visibility, `array_find`…). Rector/PHPStan on a newer PHP do not
+  reject such syntax reliably — verify with a real PHP 8.3 `php -l`.
 - Before claiming done, all gates must pass: `composer validate --strict`,
   `composer normalize --dry-run`, `composer cs-check`, `composer rector-check`,
   `composer phpstan`, `composer test`, `composer test-integration`,

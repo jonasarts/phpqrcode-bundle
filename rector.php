@@ -14,6 +14,9 @@ return RectorConfig::configure()
     // rector must not introduce new-without-parentheses, property hooks or other
     // 8.4-only syntax (parse errors on 8.3).
     ->withPhpSets(php83: true)
+    // Downgrade anything newer than 8.3 that slipped in (e.g. 8.4
+    // new-without-parentheses): rector-check reports it, `composer fix` rewrites it.
+    ->withDowngradeSets(php83: true)
     // Generic quality / dead-code / coding-style sets.
     ->withPreparedSets(
         deadCode: true,

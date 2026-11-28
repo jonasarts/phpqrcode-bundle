@@ -70,7 +70,7 @@ class PHPQRCode implements PHPQRCodeInterface
         $options['bgColor'] = $this->hexToRgb($back_color);
         $options['imageTransparent'] = false;
 
-        $body = new QRCode(new QROptions($options))->render($text);
+        $body = (new QRCode(new QROptions($options)))->render($text);
 
         return $this->toResponse($body, 'image/png', 'qrcode.png');
     }
@@ -81,7 +81,7 @@ class PHPQRCode implements PHPQRCodeInterface
         // connect the dark module paths for cleaner SVG markup
         $options['connectPaths'] = true;
 
-        $body = new QRCode(new QROptions($options))->render($text);
+        $body = (new QRCode(new QROptions($options)))->render($text);
 
         return $this->toResponse($body, 'image/svg+xml', 'qrcode.svg');
     }
