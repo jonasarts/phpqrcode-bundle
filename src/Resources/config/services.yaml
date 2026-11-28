@@ -12,7 +12,6 @@ services:
         autoconfigure: true
         public: true
         arguments:
-            $qr: '@jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface'
             $defaultLevel: '%phpqrcode.default.level%'
             $defaultSize: '%phpqrcode.default.size%'
             $defaultMargin: '%phpqrcode.default.margin%'

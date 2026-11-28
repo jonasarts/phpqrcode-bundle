@@ -81,9 +81,11 @@ class PHPQRCodeBundle extends AbstractBundle
                 ->arrayNode('limits')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        // hard cap for the ?text= payload (DoS protection)
+                        // hard cap for the ?text= payload (DoS protection); no QR code
+                        // holds more than 2953 bytes (level L, byte mode)
                         ->integerNode('max_text_length')
                             ->min(1)
+                            ->max(2953)
                             ->defaultValue(1500)
                         ->end()
                     ->end()
@@ -94,6 +96,10 @@ class PHPQRCodeBundle extends AbstractBundle
                         // optional role/attribute checked on every route; null = no check
                         ->scalarNode('role')
                             ->defaultNull()
+                            ->validate()
+                                ->ifTrue(static fn (mixed $role): bool => null !== $role && (!\is_string($role) || '' === trim($role)))
+                                ->thenInvalid('"role" must be null or a non-empty role/attribute string, %s given.')
+                            ->end()
                         ->end()
                     ->end()
                 ->end()

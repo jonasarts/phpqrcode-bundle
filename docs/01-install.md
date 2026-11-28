@@ -54,7 +54,7 @@ phpqrcode:
         size: 4           # 1 - 10
         margin: 3         # quiet-zone modules, 0 - 100
     limits:
-        max_text_length: 1500   # ?text= is rejected with HTTP 400 above this
+        max_text_length: 1500   # 1 - 2953; ?text= is rejected with HTTP 400 above this
     access:
         role: null        # e.g. 'ROLE_USER' to protect the routes; null = public
 ```

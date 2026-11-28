@@ -17,6 +17,7 @@ use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -95,6 +96,43 @@ final class BundleExtensionTest extends TestCase
         $this->expectExceptionMessageMatches('/margin/');
 
         $this->load(['default' => ['margin' => 101]]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidConfigurations(): iterable
+    {
+        yield 'unknown level' => [['default' => ['level' => 'X']], 'level'];
+        yield 'size 0' => [['default' => ['size' => 0]], 'size'];
+        yield 'size 11' => [['default' => ['size' => 11]], 'size'];
+        yield 'negative margin' => [['default' => ['margin' => -1]], 'margin'];
+        yield 'max_text_length 0' => [['limits' => ['max_text_length' => 0]], 'max_text_length'];
+        // no QR code holds more than 2953 bytes (level L, byte mode)
+        yield 'max_text_length above QR capacity' => [['limits' => ['max_text_length' => 2954]], 'max_text_length'];
+        yield 'role true' => [['access' => ['role' => true]], 'role'];
+        yield 'role integer' => [['access' => ['role' => 1]], 'role'];
+        yield 'role empty string' => [['access' => ['role' => '']], 'role'];
+        yield 'role whitespace' => [['access' => ['role' => '  ']], 'role'];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('invalidConfigurations')]
+    public function testInvalidConfigurationIsRejected(array $config, string $key): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageMatches('/'.$key.'/');
+
+        $this->load($config);
+    }
+
+    public function testMaxTextLengthAtQrCapacityIsAccepted(): void
+    {
+        $container = $this->load(['limits' => ['max_text_length' => 2953]]);
+
+        self::assertSame(2953, $container->getParameter('phpqrcode.limits.max_text_length'));
     }
 
     /**
