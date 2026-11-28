@@ -87,4 +87,15 @@ final class BundleExtensionTest extends TestCase
         self::assertTrue($container->hasAlias(PHPQRCodeInterface::class), 'interface alias is registered');
         self::assertTrue($container->hasDefinition(PHPQRCodeController::class), 'controller is registered');
     }
+
+    public function testPathIsPackageRootForHistoricalResourcePaths(): void
+    {
+        $path = (new PHPQRCodeBundle())->getPath();
+
+        self::assertSame(\dirname(__DIR__, 2), $path);
+        // routing.yaml imports "@PHPQRCodeBundle/src/Controller/", which only
+        // resolves when the bundle path is the package root (not src/).
+        self::assertDirectoryExists($path.'/src/Controller');
+        self::assertFileExists($path.'/src/Resources/config/routing.yaml');
+    }
 }

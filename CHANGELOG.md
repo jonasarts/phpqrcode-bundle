@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Tests for the `phpqrcode.access.role` check (anonymous → 401, user without
+  the role → 403, user with the role → 200; a `secured` test-kernel environment
+  enables SecurityBundle), the `margin` range check (→ 400) and the bundle's
+  `getPath()`. Line and method coverage is now 100 %.
+
 ### Changed
 
 - Lowered the PHP requirement to 8.3 (was 8.4). On PHP 8.3 Composer resolves

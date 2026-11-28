@@ -101,11 +101,46 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(400, $client->getResponse()->getStatusCode());
     }
 
+    public function testOutOfRangeMarginReturns400(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png/Q/4/101?text=Test');
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+    }
+
     public function testOverlongTextReturns400(): void
     {
         $client = $this->browser();
         $client->request('GET', '/qr/png?text='.str_repeat('A', 2000));
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
+    }
+
+    public function testAccessRoleRejectsAnonymousRequest(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
+        $client->request('GET', '/qr/png?text=Test');
+
+        self::assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    public function testAccessRoleRejectsUserWithoutRole(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
+        $client->request('GET', '/qr/svg?text=Test', server: ['PHP_AUTH_USER' => 'denied', 'PHP_AUTH_PW' => 'secret']);
+
+        self::assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    public function testAccessRoleAllowsUserWithRole(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
+        $client->request('GET', '/qr/png?text=Test', server: ['PHP_AUTH_USER' => 'granted', 'PHP_AUTH_PW' => 'secret']);
+
+        $response = $client->getResponse();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('image/png', $response->headers->get('Content-Type'));
     }
 }
