@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test-kernel environment, routes imported via the bundle's `routing.yaml`),
   `If-None-Match` → 304 / 200, size and margin bounds on both formats, the
   1500/1501-byte text limit, and the access role (401/403) on all four routes.
-- CI runs the integration suite on the same matrix as the unit suite
-  (PHP 8.3/8.4/8.5 × highest/lowest dependencies).
+- CI runs the integration suite on the same matrix as the unit suite.
+- `tests/FinalityConventionTest.php` sweeps `src/`: every concrete class is
+  `final`, `@final` or a listed exception (the bundle class).
+- Integration test: the controller is public in the real container.
 
 ### Changed
 
@@ -40,6 +42,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for 1500 bytes of text at level `L`, 1.50 MB → 156 KB at margin 100 and
   345 KB → 147 KB at margin 4. This removes the response-size amplification
   of large margins on the public SVG routes.
+- Aligned with the registry2 template: GitHub Actions pinned to commit SHAs,
+  CI tools to exact versions (`composer-require-checker` 4.24.0,
+  `composer-unused` 0.9.6); Renovate pins action digests and waits 3 days
+  before auto-merging. `phpunit.dist.xml` fails on warnings, deprecations and
+  risky tests. Both suites run on PHP 8.3–8.5 with highest and on PHP 8.3 with
+  lowest dependencies (Symfony 7.0 raises vendor deprecations on 8.4/8.5);
+  `masterminds/html5: ^2.7.5` in `require-dev` keeps the PHP 8.3 lowest run
+  deprecation-free. CLAUDE.md / CONTRIBUTING.md carry the template's
+  conventions.
 - Docs: caching of service responses (and how to make them private for
   secret content such as TOTP URIs), rate limiting for public `/qr` routes,
   `access.role` together with firewall-only protection, and an up-to-date

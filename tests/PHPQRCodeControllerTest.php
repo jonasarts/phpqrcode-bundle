@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
 
+use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -378,5 +379,20 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $this->expectExceptionMessageMatches('/security-bundle/');
 
         self::bootKernel(['environment' => TestKernel::MISCONFIGURED_ENV]);
+    }
+
+    /**
+     * services.yaml declares the controller public (fetchable by id, BC). Checked
+     * against the real container: self::getContainer() is the test container,
+     * which also exposes private services.
+     */
+    public function testControllerIsPublicInTheRealContainer(): void
+    {
+        self::bootKernel();
+        $container = self::$kernel?->getContainer();
+        self::assertNotNull($container);
+
+        self::assertTrue($container->has(PHPQRCodeController::class));
+        self::assertInstanceOf(PHPQRCodeController::class, $container->get(PHPQRCodeController::class));
     }
 }

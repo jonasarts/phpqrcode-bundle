@@ -13,14 +13,14 @@ jobs:
     name: "Quality gates (PHP 8.4)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: gd
-          tools: composer:v2, composer-require-checker, composer-unused
+          tools: composer:v2, composer-require-checker:4.24.0, composer-unused:0.9.6
           coverage: none
 
       - name: Validate composer.json
@@ -58,11 +58,17 @@ jobs:
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
+        # The unit tests load Symfony; lowest deps (Symfony 7.0) predate PHP 8.4
+        # and raise deprecations inside vendor/, which phpunit.dist.xml (rightly)
+        # fails on. PHP 8.3 + lowest still covers the ^7.0 floor.
+        exclude:
+          - { php: '8.4', deps: 'lowest' }
+          - { php: '8.5', deps: 'lowest' }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: gd
@@ -88,11 +94,17 @@ jobs:
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
+        # Lowest deps (Symfony 7.0) predate PHP 8.4 and raise deprecations inside
+        # vendor/, which phpunit.dist.xml (rightly) fails on. PHP 8.3 + lowest
+        # still proves the bundle works with ^7.0.
+        exclude:
+          - { php: '8.4', deps: 'lowest' }
+          - { php: '8.5', deps: 'lowest' }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: gd

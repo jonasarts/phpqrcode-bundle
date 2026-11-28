@@ -12,12 +12,14 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   and the `symfony/*` components used at runtime, at `^7.0 || ^8.0`.
   `symfony/yaml` stays in `require` (the bundle imports
   `Resources/config/services.yaml`).
-- PHP floor is **8.3** (deliberate deviation from the registry2 template, which
-  is on 8.4). Keep `php: >=8.3`, Rector `withPhpSets(php83: true)` plus
-  `withDowngradeSets(php83: true)`, PHPStan `phpVersion.min: 80300` and the
-  PHP 8.3 CI jobs; no 8.4-only syntax (new-without-parentheses, property hooks,
-  asymmetric visibility, `array_find`…). Rector/PHPStan on a newer PHP do not
-  reject such syntax reliably — verify with a real PHP 8.3 `php -l`.
+- PHP floor is **8.3** (as in the registry2 template). Keep `php: >=8.3`,
+  Rector `withPhpSets(php83: true)` plus `withDowngradeSets(php83: true)`,
+  PHPStan `phpVersion.min: 80300` and the PHP 8.3 CI jobs; no 8.4-only syntax
+  (new-without-parentheses, property hooks, asymmetric visibility,
+  `array_find`…). Rector/PHPStan on a newer PHP do not reject such syntax
+  reliably — verify with a real PHP 8.3 `php -l`.
+- Optional integrations go in `suggest` (+ `require-dev` for tests), never in
+  `require` (here: `symfony/security-bundle` for `phpqrcode.access.role`).
 - Before claiming done, all gates must pass: `composer validate --strict`,
   `composer normalize --dry-run`, `composer cs-check`, `composer rector-check`,
   `composer phpstan`, `composer test`, `composer test-integration`,
@@ -38,19 +40,55 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 ## Conventions
 
 - Test suites: `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`,
-  `tests/Controller`) and
-  `integration` (`tests/PHPQRCodeControllerTest.php`, boots a test kernel and
-  drives the HTTP routes). `composer test` = unit; `composer test-integration` =
-  integration.
+  `tests/Controller`, `tests/FinalityConventionTest.php`) and `integration`
+  (`tests/PHPQRCodeControllerTest.php`, boots a test kernel and drives the HTTP
+  routes). `composer test` = unit; `composer test-integration` = integration.
 - `composer-unused.php` ignores `symfony/yaml` and `ext-gd` (real but
   undetectable runtime deps). Extend it only for genuine false positives.
 - Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`. Changelog
   is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
   `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
+- CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
+  CI tools to exact versions; Renovate keeps them current with a 3-day
+  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
+- Class finality: new classes are `final` unless built for extension (abstract
+  bases, documented extension points). DTOs / value objects are
+  `final readonly`. An existing non-final public class is never made `final` in
+  a minor: mark it `@final` (docblock; Symfony's DebugClassLoader reports
+  extensions as deprecations) and make it `final` in the next major — here
+  `PHPQRCode` and `PHPQRCodeController` (`@final` since 8.2, `final` in 9.0).
+  Give a service an interface (and a service alias) before it becomes final, so
+  users can still mock it. Never enable Rector's
+  `FinalizeClassesWithoutChildrenRector`: it finalizes public API without a
+  deprecation period. The bundle class is exempt. `tests/FinalityConventionTest.php`
+  sweeps `src/` and fails on a concrete class that is neither final, `@final`
+  nor a listed exception.
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
-  debug dump `config/reference.php`) is written into the bundle root.
+  debug dump `config/reference.php`) is written into the bundle root. The path is
+  unique per checkout, PHP version and dependency set
+  (`sys_get_temp_dir().'/phpqrcode-bundle/'.hash('xxh128', root|PHP_VERSION|mtime(installed.json))`),
+  so no checkout loads a container compiled by another.
+- `phpunit.dist.xml` fails on warnings, deprecations and risky tests. Never relax
+  that (e.g. `ignoreIndirectDeprecations` also hides deprecations of the
+  bundle's own API); instead run lowest-deps jobs only where the old
+  dependencies are deprecation-free (PHP 8.3). `require-dev` pins
+  `masterminds/html5: ^2.7.5` for that reason: older versions (pulled in by
+  `symfony/dom-crawler` with lowest deps) raise a deprecation on PHP 8.3.
+- CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
+  lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
+  deprecations on 8.4/8.5, so those lowest combinations are excluded).
+- Public services: the controller is public (fetchable by id); an integration
+  test checks it against the real container (`self::$kernel->getContainer()`),
+  not `self::getContainer()` (the test container also exposes private
+  services). `PHPQRCode` is private — use `PHPQRCodeInterface` via DI.
+- Local workflow: Composer scripts `fix` (Rector, then PHP-CS-Fixer), `check`
+  (all local gates, report only) and `hooks` (`git config core.hooksPath
+  .githooks`), plus a versioned, executable `.githooks/pre-commit` (POSIX sh) that
+  runs cs-check, rector-check and phpstan for staged PHP / composer.json /
+  phpstan.dist.neon changes, never modifies files, and aborts with
+  "composer fix → git diff → commit again". `.githooks` is export-ignored.
 
 ## Releasing
 

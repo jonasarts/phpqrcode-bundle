@@ -3,6 +3,9 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnRisky="true"
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
     <php>
@@ -18,6 +21,7 @@
             <directory>tests/PHPQRCode</directory>
             <directory>tests/DependencyInjection</directory>
             <directory>tests/Controller</directory>
+            <file>tests/FinalityConventionTest.php</file>
         </testsuite>
         <!-- Integration tests: boot the TestKernel and exercise the HTTP routes -->
         <testsuite name="integration">

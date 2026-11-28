@@ -58,7 +58,11 @@ checks run against the working tree, not only the staged content.
 
 ## Test suites
 
-The suites are defined in `phpunit.dist.xml`.
+The suites are defined in `phpunit.dist.xml`. The config is strict:
+`failOnWarning`, `failOnDeprecation` and `failOnRisky` are on, so a deprecation
+— in the bundle, its tests or a dependency — fails the run. It is never relaxed
+(no `ignoreIndirectDeprecations`, which would also hide deprecations of the
+bundle's own API).
 
 ### unit — `tests/PHPQRCode/`, `tests/DependencyInjection/` and `tests/Controller/`
 
@@ -82,6 +86,9 @@ rewrite and the colour fix work:
   deterministic for equal input and differs for different input.
 - **SVG background:** one `<rect>` covering the viewBox below the modules, no
   light-module paths, and the markup size does not grow with the quiet zone.
+
+`FinalityConventionTest` sweeps `src/`: every concrete class is `final`,
+marked `@final`, or a listed exception (only the bundle class).
 
 `FinalAnnotationTest` proves the `@final` deprecation: Symfony's
 `DebugClassLoader` reports a subclass of `PHPQRCode` or `PHPQRCodeController`
@@ -142,6 +149,8 @@ Covered:
 - Access role (`secured`): anonymous → `401` and user without the role → `403`
   on all four routes, user with the role → `200` with `Cache-Control: private`.
 - `misconfigured`: booting throws an `InvalidConfigurationException`.
+- The controller is public in the real container
+  (`self::$kernel->getContainer()`, not the test container).
 
 Run only the integration suite:
 
@@ -174,8 +183,21 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs the quality gates (PHPStan,
-`composer rector-check`, `composer cs-check`, …) on PHP 8.4, the unit tests on
-PHP 8.3–8.5 with highest and lowest dependencies, and `composer test-integration`
-on PHP 8.3 and 8.4. A green pipeline is the release gate.
+`composer rector-check`, `composer cs-check`, …) on PHP 8.4, and both suites on
+this matrix:
+
+| PHP | highest deps | lowest deps |
+|---|---|---|
+| 8.3 | ✓ | ✓ (Symfony 7.0) |
+| 8.4 | ✓ | excluded |
+| 8.5 | ✓ | excluded |
+
+Symfony 7.0 predates PHP 8.4 and raises deprecations inside `vendor/` there,
+which the strict PHPUnit config rightly fails on; PHP 8.3 + lowest still covers
+the `^7.0` floor. `masterminds/html5: ^2.7.5` in `require-dev` keeps that run
+deprecation-free (older versions arrive via `symfony/dom-crawler`).
+
+GitHub Actions are pinned to commit SHAs and the CI tools to exact versions;
+Renovate keeps them current. A green pipeline is the release gate.
 
 [Return to the index.](index.md)
