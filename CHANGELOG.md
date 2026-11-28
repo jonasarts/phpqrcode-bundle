@@ -50,7 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extending `PHPQRCode` (service) and `PHPQRCodeController` is deprecated: both
   are marked `@final` and will become `final` in 9.0. Type-hint and decorate
   `PHPQRCodeInterface`, or write your own controller on top of it. Symfony's
-  `DebugClassLoader` reports a deprecation when a subclass is loaded.
+  `DebugClassLoader` reports a deprecation when a subclass is loaded (covered
+  by a test).
 - Planned for 9.0: `margin` will be limited to a much lower maximum than 100
   (the QR specification asks for a quiet zone of 4 modules), and the service
   will no longer set a public cache policy on its responses (caching becomes

@@ -83,6 +83,10 @@ rewrite and the colour fix work:
 - **SVG background:** one `<rect>` covering the viewBox below the modules, no
   light-module paths, and the markup size does not grow with the quiet zone.
 
+`FinalAnnotationTest` proves the `@final` deprecation: Symfony's
+`DebugClassLoader` reports a subclass of `PHPQRCode` or `PHPQRCodeController`
+(with the migration hint), while `PHPQRCodeBundle` stays extensible.
+
 `Output/QRMarkupSVGWithBackgroundTest` covers the internal SVG output class:
 a `#rrggbb` background draws the rect; anything else (named colours, short
 hex, injected markup, arrays) draws none.
