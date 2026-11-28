@@ -7,9 +7,13 @@ parameters:
     paths:
         - src
         - tests
-    excludePaths:
+    ignoreErrors:
         # Framework glue: MicroKernelTrait invokes configureContainer() via
-        # reflection, which PHPStan cannot see (reported as an unused method).
-        - tests/TestKernel.php
+        # reflection. Older PHPStan reports it as unused, newer versions don't,
+        # hence reportUnmatched: false.
+        -
+            identifier: method.unused
+            path: tests/TestKernel.php
+            reportUnmatched: false
     bootstrapFiles:
         - vendor/autoload.php

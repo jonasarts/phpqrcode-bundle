@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   language level and applies the 8.3 downgrade set (so 8.4-only syntax such as
   new-without-parentheses is reported and auto-fixed), PHPStan checks the
   8.3–8.5 range, and CI tests PHP 8.3.
+- PHPStan now also analyses `tests/TestKernel.php` (previously excluded); only
+  the `method.unused` false positive for `configureContainer()` is ignored.
 - Test kernel uses a temporary project dir (no artifacts in the bundle root),
   unique per checkout, PHP version and installed dependency set, so a container
   compiled for one setup (e.g. PHP 8.5 + Symfony 8) is never reused by another
