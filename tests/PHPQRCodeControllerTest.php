@@ -143,4 +143,20 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/png', $response->headers->get('Content-Type'));
     }
+
+    /**
+     * With an access role, a shared cache (proxy/CDN) must not store the QR
+     * code and serve it to users without the role.
+     */
+    public function testAccessRoleResponseIsNotPubliclyCacheable(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
+        $client->request('GET', '/qr/svg/Q/4/3?text=Test', server: ['PHP_AUTH_USER' => 'granted', 'PHP_AUTH_PW' => 'secret']);
+
+        $response = $client->getResponse();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertTrue($response->headers->hasCacheControlDirective('private'));
+        self::assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
 }

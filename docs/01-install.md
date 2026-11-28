@@ -61,7 +61,8 @@ phpqrcode:
 
 > Security note: the QR routes are public by default. If the codes are not
 > meant to be world-readable, set `phpqrcode.access.role` to an appropriate
-> role/attribute — every route then enforces it.
+> role/attribute — every route then enforces it, and the responses are sent
+> as `Cache-Control: private` (no storage in shared caches such as proxies/CDNs).
 
 ## That's it
 

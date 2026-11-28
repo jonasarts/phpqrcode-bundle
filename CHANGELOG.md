@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- With `phpqrcode.access.role` set, QR responses are now `Cache-Control: private`
+  instead of `public`, so shared caches (proxy/CDN) can no longer serve them to
+  users without the role.
+
 ### Added
 
 - Tests for the `phpqrcode.access.role` check (anonymous → 401, user without

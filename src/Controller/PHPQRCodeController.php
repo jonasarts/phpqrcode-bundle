@@ -123,9 +123,16 @@ class PHPQRCodeController extends AbstractController
 
     /**
      * Honour conditional requests (304) for the cacheable QR response.
+     *
+     * With an access role the response must not be stored by shared caches
+     * (proxy/CDN), which would otherwise serve it to users without the role.
      */
     private function respond(Response $response, Request $request): Response
     {
+        if (null !== $this->accessRole) {
+            $response->setPrivate();
+        }
+
         $response->isNotModified($request);
 
         return $response;
