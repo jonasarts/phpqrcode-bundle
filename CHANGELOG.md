@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [8.2.0] - 2026-11-29
 
 ### Added
 
@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/FinalityConventionTest.php` sweeps `src/`: every concrete class is
   `final`, `@final` or a listed exception (the bundle class).
 - Integration test: the controller is public in the real container.
+- Every 400 test also asserts the cause (the exception message), all four ECC
+  levels must render differently, and a test covers the `@final` deprecation.
 
 ### Changed
 
@@ -55,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   secret content such as TOTP URIs), rate limiting for public `/qr` routes,
   `access.role` together with firewall-only protection, and an up-to-date
   description of the test suites in `docs/test.md`.
+- Integration tests restore only the exception handlers they added; the
+  unconditional restore removed a foreign handler when the kernel left none
+  (failed boot, newer Symfony versions).
 
 ### Deprecated
 
