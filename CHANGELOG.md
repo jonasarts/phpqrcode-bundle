@@ -5,26 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Security
-
-- With `phpqrcode.access.role` set, QR responses are now `Cache-Control: private`
-  instead of `public`, so shared caches (proxy/CDN) can no longer serve them to
-  users without the role.
-
-### Fixed
-
-- Text that passes `max_text_length` but exceeds the QR capacity of the
-  requested error correction level (e.g. more than 1273 bytes at level `H`)
-  now returns HTTP 400 instead of HTTP 500.
+## [8.1.0] - 2026-11-28
 
 ### Added
 
+- PHP 8.3 support (see Changed).
 - Tests for the `phpqrcode.access.role` check (anonymous → 401, user without
   the role → 403, user with the role → 200; a `secured` test-kernel environment
-  enables SecurityBundle), the `margin` range check (→ 400) and the bundle's
-  `getPath()`. Line and method coverage is now 100 %.
+  enables SecurityBundle), the `margin` range check (→ 400), the QR capacity
+  limit (→ 400), empty text (→ 400) and the bundle's `getPath()`. Line and
+  method coverage is 100 %.
 - Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
   `composer check` (all gates, report only), and a versioned pre-commit hook
   (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
@@ -32,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Lowered the PHP requirement to 8.3 (was 8.4). On PHP 8.3 Composer resolves
+  Symfony 7.4; Symfony 8 still needs PHP 8.4. Rector targets the PHP 8.3
+  language level and applies the 8.3 downgrade set (so 8.4-only syntax such as
+  new-without-parentheses is reported and auto-fixed), PHPStan checks the
+  8.3–8.5 range, and CI tests PHP 8.3.
 - A missing, empty or whitespace-only `?text=` now returns HTTP 400 instead of
   rendering a QR code that contains the word `EMPTY`.
 - The service defaults of `generatePNG()` / `generateSVG()` now match the
@@ -41,11 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `phpqrcode.default.margin` is now limited to 0–100, the same bound the
   parameterized routes enforce (a larger value now fails at container build
   instead of being used unchecked by the default routes).
-- Lowered the PHP requirement to 8.3 (was 8.4). On PHP 8.3 Composer resolves
-  Symfony 7.4; Symfony 8 still needs PHP 8.4. Rector targets the PHP 8.3
-  language level and applies the 8.3 downgrade set (so 8.4-only syntax such as
-  new-without-parentheses is reported and auto-fixed), PHPStan checks the
-  8.3–8.5 range, and CI tests PHP 8.3.
 - PHPStan now also analyses `tests/TestKernel.php` (previously excluded); only
   the `method.unused` false positive for `configureContainer()` is ignored.
 - Test kernel uses a temporary project dir (no artifacts in the bundle root),
@@ -54,6 +44,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (PHP 8.3 + Symfony 7.4).
 - Tests no longer call `imagedestroy()` (a no-op since PHP 8.0, deprecated in
   PHP 8.5).
+- Dropped the executable bit from non-executable files.
+
+### Fixed
+
+- Text that passes `max_text_length` but exceeds the QR capacity of the
+  requested error correction level (e.g. more than 1273 bytes at level `H`)
+  now returns HTTP 400 instead of HTTP 500.
+
+### Security
+
+- With `phpqrcode.access.role` set, QR responses are now `Cache-Control: private`
+  instead of `public`, so shared caches (proxy/CDN) can no longer serve them to
+  users without the role.
 
 ## [8.0.2] - 2026-06-28
 
