@@ -106,18 +106,34 @@ class TestKernel extends Kernel
     #[Override]
     public function getProjectDir(): string
     {
-        return sys_get_temp_dir().'/phpqrcode-bundle';
+        return $this->tempDir();
     }
 
     #[Override]
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/phpqrcode-bundle/cache/'.$this->environment;
+        return $this->tempDir().'/cache/'.$this->environment;
     }
 
     #[Override]
     public function getLogDir(): string
     {
-        return sys_get_temp_dir().'/phpqrcode-bundle/logs';
+        return $this->tempDir().'/logs';
+    }
+
+    /**
+     * Temp dir unique per checkout, PHP version and installed dependency set.
+     *
+     * The compiled container is not invalidated when vendor/ changes, so a
+     * shared dir lets one checkout (e.g. PHP 8.3 + Symfony 7.4) load a container
+     * compiled by another (PHP 8.5 + Symfony 8) and fail with missing classes.
+     */
+    private function tempDir(): string
+    {
+        $root = \dirname(__DIR__);
+        $installed = $root.'/vendor/composer/installed.json';
+        $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
+
+        return sys_get_temp_dir().'/phpqrcode-bundle/'.$key;
     }
 }
