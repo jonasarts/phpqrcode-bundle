@@ -202,12 +202,18 @@ final class PHPQRCodeTest extends TestCase
     /**
      * A higher ECC level changes the symbol -> proves the level is actually applied.
      */
-    public function testEccLevelAffectsOutput(): void
+    /**
+     * Every level maps to its own ECC level: four pairwise different outputs
+     * (catches e.g. M or Q being mapped to another level).
+     */
+    public function testEachEccLevelProducesDistinctOutput(): void
     {
-        $low = (string) $this->service->generatePNG('ecc level', 'L', 4, 2)->getContent();
-        $high = (string) $this->service->generatePNG('ecc level', 'H', 4, 2)->getContent();
+        $bodies = array_map(
+            fn (string $level): string => (string) $this->service->generatePNG('ecc level', $level, 4, 2)->getContent(),
+            ['L', 'M', 'Q', 'H'],
+        );
 
-        self::assertNotSame($low, $high);
+        self::assertCount(4, array_unique($bodies));
     }
 
     public function testEccLevelIsCaseInsensitive(): void

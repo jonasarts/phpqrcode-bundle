@@ -76,7 +76,7 @@ rewrite and the colour fix work:
   default-black; a stronger blue-on-yellow case proves *both* colours are
   wired independently (no coincidental default), and the defaults still render
   black-on-white.
-- **ECC level:** `L` and `H` produce different output, the `level` argument
+- **ECC level:** `L`/`M`/`Q`/`H` produce pairwise different output, the `level` argument
   is case-insensitive, and an invalid level falls back to `L`.
 - **Edge cases:** `margin = 0` still produces a decodable code; the ETag is
   deterministic for equal input and differs for different input.

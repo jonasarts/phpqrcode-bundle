@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final class PHPQRCodeControllerTest extends WebTestCase
 {
@@ -38,6 +39,26 @@ final class PHPQRCodeControllerTest extends WebTestCase
     private function browser(): KernelBrowser
     {
         return self::createClient();
+    }
+
+    /**
+     * GET the URL again with exception catching disabled and return the
+     * BadRequestHttpException message, so a 400 test can tell *which* check
+     * rejected the request (e.g. length limit vs. QR capacity).
+     */
+    private function badRequestMessage(KernelBrowser $client, string $url): string
+    {
+        $client->catchExceptions(false);
+
+        try {
+            $client->request('GET', $url);
+        } catch (BadRequestHttpException $badRequestHttpException) {
+            return $badRequestHttpException->getMessage();
+        } finally {
+            $client->catchExceptions(true);
+        }
+
+        self::fail('Expected a BadRequestHttpException for '.$url);
     }
 
     /**
@@ -137,28 +158,33 @@ final class PHPQRCodeControllerTest extends WebTestCase
     }
 
     /**
-     * @return iterable<string, array{string, int, int, int}>
+     * @return iterable<string, array{string, int, int, int, ?string}>
      */
     public static function sizeAndMarginBounds(): iterable
     {
         foreach (['png', 'svg'] as $format) {
-            yield $format.' size 0' => [$format, 0, 3, 400];
-            yield $format.' size 1' => [$format, 1, 3, 200];
-            yield $format.' size 10' => [$format, 10, 3, 200];
-            yield $format.' size 11' => [$format, 11, 3, 400];
-            yield $format.' margin 0' => [$format, 4, 0, 200];
-            yield $format.' margin 100' => [$format, 4, 100, 200];
-            yield $format.' margin 101' => [$format, 4, 101, 400];
+            yield $format.' size 0' => [$format, 0, 3, 400, '"size"'];
+            yield $format.' size 1' => [$format, 1, 3, 200, null];
+            yield $format.' size 10' => [$format, 10, 3, 200, null];
+            yield $format.' size 11' => [$format, 11, 3, 400, '"size"'];
+            yield $format.' margin 0' => [$format, 4, 0, 200, null];
+            yield $format.' margin 100' => [$format, 4, 100, 200, null];
+            yield $format.' margin 101' => [$format, 4, 101, 400, '"margin"'];
         }
     }
 
     #[DataProvider('sizeAndMarginBounds')]
-    public function testSizeAndMarginBounds(string $format, int $size, int $margin, int $expectedStatus): void
+    public function testSizeAndMarginBounds(string $format, int $size, int $margin, int $expectedStatus, ?string $rejectedParameter): void
     {
         $client = $this->browser();
-        $client->request('GET', sprintf('/qr/%s/L/%d/%d?text=Test', $format, $size, $margin));
+        $url = sprintf('/qr/%s/L/%d/%d?text=Test', $format, $size, $margin);
+        $client->request('GET', $url);
 
         self::assertSame($expectedStatus, $client->getResponse()->getStatusCode());
+
+        if (null !== $rejectedParameter) {
+            self::assertStringContainsString('Parameter '.$rejectedParameter, $this->badRequestMessage($client, $url));
+        }
     }
 
     public function testMatchingEtagReturns304(): void
@@ -202,6 +228,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('is required and must not be empty', $this->badRequestMessage($client, $url));
     }
 
     /**
@@ -219,9 +246,11 @@ final class PHPQRCodeControllerTest extends WebTestCase
     public function testTextAboveMaxLengthReturns400(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png/L/1/0?text='.str_repeat('A', 1501));
+        $url = '/qr/png/L/1/0?text='.str_repeat('A', 1501);
+        $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('exceeds the maximum length of 1500 bytes', $this->badRequestMessage($client, $url));
     }
 
     /**
@@ -233,17 +262,21 @@ final class PHPQRCodeControllerTest extends WebTestCase
     public function testPngTextExceedingQrCapacityReturns400(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png/H/4/3?text='.str_repeat('a', 1400));
+        $url = '/qr/png/H/4/3?text='.str_repeat('a', 1400);
+        $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('too long for error correction level "H"', $this->badRequestMessage($client, $url));
     }
 
     public function testSvgTextExceedingQrCapacityReturns400(): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/svg/H/4/3?text='.str_repeat('a', 1400));
+        $url = '/qr/svg/H/4/3?text='.str_repeat('a', 1400);
+        $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('too long for error correction level "H"', $this->badRequestMessage($client, $url));
     }
 
     public function testTextAtQrCapacityIsRendered(): void
