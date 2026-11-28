@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A missing, empty or whitespace-only `?text=` now returns HTTP 400 instead of
+  rendering a QR code that contains the word `EMPTY`.
 - The service defaults of `generatePNG()` / `generateSVG()` now match the
   bundle configuration defaults: level `Q`, size `4`, margin `3` (was `L`/3/4).
   Callers that rely on the defaults get a slightly larger code with higher

@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
 
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -105,6 +106,27 @@ final class PHPQRCodeControllerTest extends WebTestCase
     {
         $client = $this->browser();
         $client->request('GET', '/qr/png/Q/4/101?text=Test');
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function emptyTextUrls(): iterable
+    {
+        yield 'png, no text parameter' => ['/qr/png'];
+        yield 'png, empty text' => ['/qr/png?text='];
+        yield 'svg, whitespace only' => ['/qr/svg?text=%20%20'];
+        yield 'parameterized png, empty text' => ['/qr/png/Q/4/3?text='];
+        yield 'parameterized svg, no text parameter' => ['/qr/svg/Q/4/3'];
+    }
+
+    #[DataProvider('emptyTextUrls')]
+    public function testEmptyTextReturns400(string $url): void
+    {
+        $client = $this->browser();
+        $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
     }

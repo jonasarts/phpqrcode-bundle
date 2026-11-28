@@ -93,7 +93,7 @@ class PHPQRCodeController extends AbstractController
     }
 
     /**
-     * Read and validate the ?text= query parameter (DoS-bounded).
+     * Read and validate the ?text= query parameter (required, DoS-bounded).
      */
     private function resolveText(Request $request): string
     {
@@ -105,7 +105,11 @@ class PHPQRCodeController extends AbstractController
 
         $text = trim($text);
 
-        return '' === $text ? 'EMPTY' : $text;
+        if ('' === $text) {
+            throw new BadRequestHttpException('Parameter "text" is required and must not be empty.');
+        }
+
+        return $text;
     }
 
     /**
