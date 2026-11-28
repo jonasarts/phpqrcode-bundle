@@ -3,8 +3,8 @@ Setting up the bundle
 
 ## Requirements
 
-- PHP 8.4+ with the `gd` extension
-- Symfony 8.x
+- PHP 8.3+ with the `gd` extension
+- Symfony 7.x or 8.x (Symfony 8 needs PHP 8.4+)
 
 ## Install the bundle
 

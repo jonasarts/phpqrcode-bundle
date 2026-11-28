@@ -1,5 +1,9 @@
 parameters:
     level: 8
+    # the supported range, so syntax newer than the floor is reported
+    phpVersion:
+        min: 80300
+        max: 80500
     paths:
         - src
         - tests

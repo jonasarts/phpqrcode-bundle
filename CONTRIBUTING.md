@@ -9,7 +9,7 @@ in the Composer dist.
 
 ## Requirements
 
-- PHP 8.4+ with the `gd` extension (QR rendering and the unit tests need it)
+- PHP 8.3+ with the `gd` extension (QR rendering and the unit tests need it)
 - Composer 2
 
 No external services are needed for the test suites.
@@ -54,7 +54,8 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.4/8.5 × highest/lowest matrix, and the integration suite.
+unit suite on a PHP 8.3/8.4/8.5 × highest/lowest matrix, and the integration
+suite on PHP 8.3/8.4.
 The `gd` extension is enabled in CI.
 
 `composer-unused.php` ignores `symfony/yaml` (loader-imported `services.yaml`)

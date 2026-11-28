@@ -37,7 +37,7 @@ final class BundleExtensionTest extends TestCase
         $container->setParameter('kernel.environment', 'test');
         $container->setParameter('kernel.build_dir', sys_get_temp_dir());
 
-        $extension = new PHPQRCodeBundle()->getContainerExtension();
+        $extension = (new PHPQRCodeBundle())->getContainerExtension();
 
         self::assertNotNull($extension);
         $extension->load([] === $config ? [] : [$config], $container);
@@ -47,7 +47,7 @@ final class BundleExtensionTest extends TestCase
 
     public function testExtensionAliasIsPinnedToPhpqrcode(): void
     {
-        $extension = new PHPQRCodeBundle()->getContainerExtension();
+        $extension = (new PHPQRCodeBundle())->getContainerExtension();
 
         self::assertNotNull($extension);
         self::assertSame('phpqrcode', $extension->getAlias());

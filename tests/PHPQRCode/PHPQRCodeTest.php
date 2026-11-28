@@ -62,7 +62,7 @@ final class PHPQRCodeTest extends TestCase
         $input = 'https://www.jonasarts.com/?q=42';
         $response = $this->service->generatePNG($input, 'H', 5, 4);
 
-        $result = new QRCode()->readFromBlob((string) $response->getContent());
+        $result = (new QRCode())->readFromBlob((string) $response->getContent());
 
         self::assertSame($input, (string) $result->data);
     }
@@ -79,7 +79,6 @@ final class PHPQRCodeTest extends TestCase
         self::assertNotFalse($image);
 
         [$hasRed, $hasWhite, $hasBlack] = $this->scanColors($image);
-        imagedestroy($image);
 
         self::assertTrue($hasRed, 'foreground modules should be red');
         self::assertTrue($hasWhite, 'background should be white');
@@ -108,7 +107,6 @@ final class PHPQRCodeTest extends TestCase
         self::assertNotFalse($image);
 
         $colors = $this->distinctColors($image);
-        imagedestroy($image);
 
         self::assertContains('0,0,255', $colors, 'foreground should be blue');
         self::assertContains('255,255,0', $colors, 'background should be yellow');
@@ -136,7 +134,6 @@ final class PHPQRCodeTest extends TestCase
         self::assertNotFalse($image);
 
         [$hasRed, $hasWhite, $hasBlack] = $this->scanColors($image);
-        imagedestroy($image);
 
         self::assertTrue($hasBlack, 'default foreground should be black');
         self::assertTrue($hasWhite, 'default background should be white');
@@ -180,7 +177,7 @@ final class PHPQRCodeTest extends TestCase
 
         self::assertStringStartsWith("\x89PNG", (string) $response->getContent());
 
-        $result = new QRCode()->readFromBlob((string) $response->getContent());
+        $result = (new QRCode())->readFromBlob((string) $response->getContent());
         self::assertSame($input, (string) $result->data);
     }
 

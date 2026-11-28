@@ -7,7 +7,7 @@ Composer scripts, mirroring the other jonasarts bundles.
 
 ## Requirements
 
-- PHP 8.4+ with the `gd` extension (the QR rendering and the unit tests need it)
+- PHP 8.3+ with the `gd` extension (the QR rendering and the unit tests need it)
 - Composer
 
 ## Install the dev dependencies
@@ -121,9 +121,9 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.4 / Symfony 8.1
-matrix: `composer test`, `composer test-integration`, PHPStan,
-`composer rector-check` and `composer cs-check`. A green pipeline is the
-release gate.
+`.github/workflows/ci.yml` runs the quality gates (PHPStan,
+`composer rector-check`, `composer cs-check`, …) on PHP 8.4, the unit tests on
+PHP 8.3–8.5 with highest and lowest dependencies, and `composer test-integration`
+on PHP 8.3 and 8.4. A green pipeline is the release gate.
 
 [Return to the index.](index.md)
