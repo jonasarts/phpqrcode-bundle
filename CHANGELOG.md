@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text) and answer a matching `If-None-Match` with 304 **before** rendering;
   previously the ETag was a hash of the rendered image, so a revalidation cost
   a full render. Cache headers are the same on 200 and 304.
+- QR responses send `X-Content-Type-Options: nosniff`; SVG responses also send
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`
+  (defense in depth — the markup contains no user input).
 - SVG output paints the background as one `<rect>` covering the whole image
   instead of one path segment per light module (`drawLightModules: false`).
   The image looks the same, but the markup no longer grows with the quiet zone:

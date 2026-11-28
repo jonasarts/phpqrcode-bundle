@@ -178,6 +178,12 @@ class PHPQRCode implements PHPQRCodeInterface
 
         $disposition = HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, $filename);
         $response->headers->set('Content-Disposition', $disposition);
+        // defense in depth: no MIME sniffing; an SVG opened directly is a
+        // document in the app's origin, so keep any script/reference inert
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        if ('image/svg+xml' === $contentType) {
+            $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        }
 
         // QR output is deterministic for a given input -> safe to cache
         $response->setPublic();

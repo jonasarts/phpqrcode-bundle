@@ -54,6 +54,34 @@ final class PHPQRCodeTest extends TestCase
         self::assertInstanceOf(SimpleXMLElement::class, simplexml_load_string($body));
     }
 
+    public function testPngResponseHeaders(): void
+    {
+        $headers = $this->service->generatePNG('headers')->headers;
+
+        self::assertSame('inline; filename=qrcode.png', $headers->get('Content-Disposition'));
+        self::assertTrue($headers->hasCacheControlDirective('public'));
+        self::assertSame('86400', $headers->getCacheControlDirective('max-age'));
+        self::assertNotNull($headers->get('ETag'));
+        self::assertSame('nosniff', $headers->get('X-Content-Type-Options'));
+    }
+
+    /**
+     * Defense in depth: opened directly, an SVG is a document in the app's
+     * origin. The QR markup holds no user text today, but a sandboxing CSP keeps
+     * any future script or external reference inert.
+     */
+    public function testSvgResponseHeaders(): void
+    {
+        $headers = $this->service->generateSVG('headers')->headers;
+
+        self::assertSame('inline; filename=qrcode.svg', $headers->get('Content-Disposition'));
+        self::assertTrue($headers->hasCacheControlDirective('public'));
+        self::assertSame('86400', $headers->getCacheControlDirective('max-age'));
+        self::assertNotNull($headers->get('ETag'));
+        self::assertSame('nosniff', $headers->get('X-Content-Type-Options'));
+        self::assertSame("default-src 'none'; style-src 'unsafe-inline'; sandbox", $headers->get('Content-Security-Policy'));
+    }
+
     /**
      * The decoded QR payload must equal the input (real content check, not just HTTP 200).
      */
