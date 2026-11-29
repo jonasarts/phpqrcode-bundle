@@ -98,7 +98,8 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   same version, so an existing tag in either form means the version is taken.
 - Published stable versions are immutable on Packagist. Never move or re-create
   a published tag on a different commit; new code always gets a new version.
-- Before tagging, move the `Unreleased` changelog section to `## [X.Y.Z] - <date>`.
+- Before tagging, move the `Unreleased` changelog section to `## [X.Y.Z] - <date>`
+  and start a new, empty `## [Unreleased]` above it (checked by drift-lint).
 - A release is the pushed annotated tag only, with the message `Release X.Y.Z`
   (`git tag -a vX.Y.Z -m "Release X.Y.Z" <commit>`); Packagist syncs via webhook.
   No GitHub release is created (no `gh` CLI / API token).
