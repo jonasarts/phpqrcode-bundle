@@ -32,13 +32,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/qr')]
 class PHPQRCodeController extends AbstractController
 {
-    /**
-     * Largest quiet zone the service renders. The routes and
-     * `phpqrcode.default.margin` accept up to 100 (BC; 9.0 lowers that to 75),
-     * which renders the same image as 75.
-     */
-    private const int RENDERED_MAX_MARGIN = 75;
-
     public function __construct(
         private readonly PHPQRCodeInterface $qr,
         private readonly string $defaultLevel,
@@ -163,12 +156,18 @@ class PHPQRCodeController extends AbstractController
      * Read and validate the ?text= query parameter (required, string,
      * DoS-bounded). Read via all(): InputBag::getString() would throw Symfony's
      * BadRequestException for an array (`?text[]=`) instead of the bundle's.
+     * A scalar (only possible in a request built in code) is cast, as
+     * getString() did.
      *
      * @throws BadRequestHttpException
      */
     private function resolveText(Request $request): string
     {
         $text = $request->query->all()['text'] ?? '';
+
+        if (\is_scalar($text)) {
+            $text = (string) $text;
+        }
 
         if (!\is_string($text)) {
             throw new BadRequestHttpException('Parameter "text" must be a string.');
@@ -205,9 +204,7 @@ class PHPQRCodeController extends AbstractController
 
     /**
      * Render the QR code; text that does not fit the requested ECC level (e.g.
-     * more than 1273 bytes at level H) is a client error, not an HTTP 500. A
-     * margin above 75 is passed as 75 (same image), so an accepted request
-     * never triggers the service's out-of-range deprecation.
+     * more than 1273 bytes at level H) is a client error, not an HTTP 500.
      *
      * @param 'png'|'svg' $format
      *
@@ -217,8 +214,6 @@ class PHPQRCodeController extends AbstractController
      */
     private function renderQrCode(string $format, string $text, string $level, int $size, int $margin): Response
     {
-        $margin = min($margin, self::RENDERED_MAX_MARGIN);
-
         try {
             return 'png' === $format
                 ? $this->qr->generatePNG($text, $level, $size, $margin)
@@ -242,6 +237,12 @@ class PHPQRCodeController extends AbstractController
      */
     private function qrResponse(Request $request, string $format, string $text, string $level, int $size, int $margin): Response
     {
+        // the routes and phpqrcode.default.margin accept up to 100 (BC; 9.0
+        // lowers that), which renders as the service's maximum: pass that, so
+        // an accepted request never triggers the service's out-of-range
+        // deprecation and one image has one ETag
+        $margin = min($margin, PHPQRCodeInterface::MAX_MARGIN);
+
         $etag = hash('xxh128', implode("\n", [$format, $level, $size, $margin, $text]));
 
         $notModified = $this->applyCachePolicy(new Response(), $etag);

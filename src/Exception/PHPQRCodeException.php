@@ -18,9 +18,9 @@ use Throwable;
 /**
  * Base interface of every exception this bundle throws.
  *
- * Catch it to handle any error of the bundle in one place; the concrete classes
- * also extend the SPL or Symfony exception the bundle threw before, so existing
- * `catch` blocks for those keep working.
+ * Catch it to handle any error of the bundle in one place. The concrete classes
+ * extend the SPL or Symfony exception of the same name; for those the bundle
+ * threw before 8.3, existing `catch` blocks keep working.
  *
  * Not covered (they pass through unchanged and do not implement this
  * interface):

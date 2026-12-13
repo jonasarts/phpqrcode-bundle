@@ -19,8 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The public API documents what it throws (`@throws` on `PHPQRCodeInterface`,
   `PHPQRCode` and the route actions), and the valid argument ranges of
   `generatePNG()` / `generateSVG()`. PHPStan checks the `@throws` of every
-  method for the bundle's exceptions and those of chillerlan/php-qrcode;
-  `tests/ExceptionContractTest.php` sweeps every `throw new` in `src/`.
+  method in `src/` for the bundle's exceptions and those of
+  chillerlan/php-qrcode; `tests/ExceptionContractTest.php` sweeps every `throw`
+  in `src/` (only `throw new` of an own exception is allowed).
+- `PHPQRCodeInterface::MAX_SIZE` (50) and `PHPQRCodeInterface::MAX_MARGIN`
+  (75), the largest size and margin the service renders.
 
 ### Changed
 
@@ -41,16 +44,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Symfony's `BadRequestException` from `InputBag::getString()`; the response
   stays HTTP 400.
 - The routes pass a `margin` above 75 (they accept up to 100) to the service as
-  75, which renders the same image as before, so an accepted request never
-  triggers the new margin deprecation.
+  75 (`PHPQRCodeInterface::MAX_MARGIN`), which renders the same image as before,
+  so an accepted request never triggers the new margin deprecation. A custom
+  `PHPQRCodeInterface` implementation behind the routes now receives at most
+  75. Margins 76–100 share the ETag of 75 (one image, one cache entry), so
+  cached copies for them revalidate once.
+- A scalar `text` in a request built in code (e.g. `['text' => 123]`) is still
+  cast to a string, as `InputBag::getString()` did.
 
 ### Deprecated
 
 - Passing an unknown error correction level to `generatePNG()` /
   `generateSVG()` (it still falls back to `L`), a `size` outside 1–50 or a
-  `margin` outside 0–75 (still clamped to the nearest bound) triggers a
+  `margin` outside 0–75 (still clamped to the nearest bound), or a color
+  outside `0x000000`–`0xFFFFFF` (still masked to its low 24 bits) triggers a
   silenced `E_USER_DEPRECATED`; 9.0 throws an `InvalidArgumentException`. The
-  bundle's routes and configuration never pass such a value.
+  bundle's routes and configuration never pass such a value. The message
+  quotes at most 16 bytes of an unknown level, escaped.
 - Planned for 9.0: the exceptions of chillerlan/php-qrcode no longer pass
   through `generatePNG()` / `generateSVG()`; they are wrapped in the bundle's
   own exceptions, with the chillerlan exception as the previous one (text that

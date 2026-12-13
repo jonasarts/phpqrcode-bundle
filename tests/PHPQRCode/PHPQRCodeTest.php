@@ -14,12 +14,15 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\PHPQRCode;
 
 use chillerlan\QRCode\Data\QRCodeDataException;
+use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\QRCode;
 use GdImage;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use SimpleXMLElement;
 
 #[CoversClass(PHPQRCode::class)]
@@ -282,6 +285,8 @@ final class PHPQRCodeTest extends TestCase
                     self::fail(\sprintf('%s accepted %d bytes at level %s', $method, $capacity + 1, $level));
                 } catch (QRCodeDataException $qrCodeDataException) {
                     self::assertSame(QRCodeDataException::class, $qrCodeDataException::class);
+                    // the capacity messages, not one of chillerlan's other data errors
+                    self::assertMatchesRegularExpression('/^(estimated data exceeds \d+ bits|failed to guess minimum version)$/', $qrCodeDataException->getMessage());
                 }
             }
         }
@@ -340,6 +345,92 @@ final class PHPQRCodeTest extends TestCase
             }
         } finally {
             restore_error_handler();
+        }
+    }
+
+    /**
+     * The level may come from untrusted input: its deprecation message quotes
+     * at most 16 bytes, escaped, so a long or multi-line value cannot flood or
+     * forge log lines.
+     */
+    public function testUnknownLevelIsQuotedBoundedAndEscaped(): void
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $this->service->generatePNG('escape', "Q\nforged: line\"\x00".str_repeat('x', 10000));
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertCount(1, $deprecations);
+        // length first, so a failure does not dump 10 kB of message
+        self::assertLessThan(300, \strlen($deprecations[0] ?? ''));
+        self::assertStringNotContainsString("\n", $deprecations[0] ?? '');
+        self::assertStringContainsString('level "Q\\nforged: line\\"\\000..." to ', $deprecations[0] ?? '');
+    }
+
+    /**
+     * Documented on PHPQRCodeInterface: a color is 0x000000-0xFFFFFF. Swept
+     * over both colors and formats: a value inside renders without a
+     * deprecation; a value outside renders as its low 24 bits and triggers
+     * exactly one deprecation (9.0 throws).
+     */
+    public function testColorsOutOfRangeAreDeprecatedAndMasked(): void
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            foreach (['generatePNG', 'generateSVG'] as $method) {
+                foreach (['back_color' => static fn (int $c): array => [$c, 0x000000], 'fore_color' => static fn (int $c): array => [0xFFFFFF, $c]] as $parameter => $colors) {
+                    $render = fn (int $color): string => md5((string) $this->service->{$method}('color', 'L', 1, 1, ...$colors($color))->getContent());
+
+                    $deprecations = [];
+                    foreach ([0x000000, 0x000001, 0x123456, 0xFFFFFE, 0xFFFFFF] as $inside) {
+                        $render($inside);
+                    }
+
+                    self::assertSame([], $deprecations, $method.' '.$parameter.' inside the range');
+
+                    foreach ([-1, 0x1000000, 0x1FFFFFF, 0x7F123456, \PHP_INT_MIN, \PHP_INT_MAX] as $outside) {
+                        $expected = $render($outside & 0xFFFFFF); // inside the range: no deprecation
+                        $deprecations = [];
+                        self::assertSame($expected, $render($outside), \sprintf('%s %s %d', $method, $parameter, $outside));
+                        self::assertCount(1, $deprecations, \sprintf('%s %s %d', $method, $parameter, $outside));
+                        self::assertStringContainsString(\sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is masked to 0x%06X', $parameter, $outside, PHPQRCodeInterface::class, $outside & 0xFFFFFF), implode("\n", $deprecations));
+                    }
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * The invariant guard: told to return a GD resource instead of the bytes,
+     * the renderer's result is rejected with the bundle's own exception, so it
+     * stays inside the documented `catch (PHPQRCodeException)` contract.
+     */
+    public function testRendererResultOtherThanBytesThrowsTheBundlesException(): void
+    {
+        $render = new ReflectionMethod(PHPQRCode::class, 'render');
+
+        try {
+            $render->invoke($this->service, ['outputInterface' => QRGdImagePNG::class, 'returnResource' => true], 'guard');
+            self::fail('render() accepted a GdImage');
+        } catch (UnexpectedValueException $unexpectedValueException) {
+            self::assertSame(UnexpectedValueException::class, $unexpectedValueException::class);
+            self::assertSame('chillerlan/php-qrcode rendered GdImage instead of the image bytes.', $unexpectedValueException->getMessage());
         }
     }
 

@@ -89,7 +89,8 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   exception in a minor. HTTP exceptions only in the controller, never in the
   service; configuration errors at container build
   (`Exception\InvalidConfigurationException` in a compiler pass).
-  `tests/ExceptionContractTest.php` sweeps every `throw new` in `src/` and the
+  `tests/ExceptionContractTest.php` sweeps every `throw` in `src/` by tokens
+  (only `throw new` of an own exception; no rethrow, helper or factory) and the
   `@throws` of the public API; never throw `\Exception`, a bare SPL or a
   framework exception. chillerlan/php-qrcode is an implementation detail, but
   its exceptions pass through the service unwrapped in 8.x (its
@@ -98,9 +99,10 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   checks `@throws` (`missingCheckedExceptionInThrows`, `tooWideThrowType`) for
   `PHPQRCodeException` and `chillerlan\QRCode\QRCodeException`; tests are
   exempt by one scoped `ignoreErrors` entry. No silent fallback: an input the
-  service normalizes (unknown level, size/margin out of range) raises a
-  silenced `E_USER_DEPRECATED` ("Since jonasarts/phpqrcode-bundle X.Y: …") and
-  throws in the next major; the controller never passes such an input.
+  service normalizes (unknown level, size/margin/colors out of range) raises a
+  silenced `E_USER_DEPRECATED` ("Since jonasarts/phpqrcode-bundle X.Y: …"; a
+  caller's string is quoted bounded and escaped) and throws in the next major;
+  the controller never passes such an input.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
   deprecations on 8.4/8.5, so those lowest combinations are excluded).

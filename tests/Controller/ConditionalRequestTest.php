@@ -75,4 +75,46 @@ final class ConditionalRequestTest extends TestCase
 
         self::assertCount(5, array_unique($variants), 'level, size, margin and format change the ETag');
     }
+
+    /**
+     * A margin above 75 renders the same image as 75, so it gets the same
+     * ETag: one image, one cache entry. Swept over 75-100 on both formats; 74
+     * differs.
+     */
+    public function testMarginsAboveTheRenderedMaximumShareTheEtagOf75(): void
+    {
+        $controller = $this->controller(new PHPQRCode());
+        $etag = static fn (string $format, int $margin): ?string => ('png' === $format
+            ? $controller->getQRCodePNGAction(Request::create('/?text=Cache'), 'Q', 4, $margin)
+            : $controller->getQRCodeSVGAction(Request::create('/?text=Cache'), 'Q', 4, $margin))->getEtag();
+
+        foreach (['png', 'svg'] as $format) {
+            $at75 = $etag($format, 75);
+            self::assertNotNull($at75);
+
+            for ($margin = 76; $margin <= 100; ++$margin) {
+                self::assertSame($at75, $etag($format, $margin), $format.' margin '.$margin);
+            }
+
+            self::assertNotSame($at75, $etag($format, 74), $format.' margin 74');
+        }
+    }
+
+    /**
+     * A scalar `text` (only possible in a request built in code, e.g. a
+     * sub-request) is cast as InputBag::getString() did before 8.3: it renders
+     * like its string form instead of being rejected as "not a string".
+     */
+    public function testScalarTextIsCastLikeItsStringForm(): void
+    {
+        $controller = $this->controller(new PHPQRCode());
+
+        foreach ([[123, '123'], [1.5, '1.5'], [true, '1']] as [$scalar, $string]) {
+            $fromScalar = $controller->getQRCodePNGwDefaultsAction(Request::create('/', 'GET', ['text' => $scalar]));
+            $fromString = $controller->getQRCodePNGwDefaultsAction(Request::create('/', 'GET', ['text' => $string]));
+
+            self::assertSame(200, $fromScalar->getStatusCode(), var_export($scalar, true));
+            self::assertSame(md5((string) $fromString->getContent()), md5((string) $fromScalar->getContent()), var_export($scalar, true));
+        }
+    }
 }

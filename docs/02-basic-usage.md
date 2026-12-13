@@ -39,12 +39,14 @@ the default routes (`/qr/png`, `/qr/svg`); when you call the service directly,
 pass the values you want explicitly.
 
 Valid arguments: `$level` is `L`, `M`, `Q` or `H` (case-insensitive), `$size`
-1–50 (pixels per module), `$margin` 0–75 (quiet-zone modules), and `$text` at
-most what fits the level (in byte mode 2953 / 2331 / 1663 / 1273 bytes for
-`L` / `M` / `Q` / `H`). Since 8.3, any other level, size or margin still
-renders, as `L` or clamped to the nearest bound, but triggers a deprecation; 9.0
-throws an `InvalidArgumentException` instead. See [Exceptions](#exceptions) for
-text that does not fit.
+1–50 (pixels per module, `PHPQRCodeInterface::MAX_SIZE`), `$margin` 0–75
+(quiet-zone modules, `PHPQRCodeInterface::MAX_MARGIN`), the colors
+`0x000000`–`0xFFFFFF`, and `$text` at most what fits the level (in byte mode
+2953 / 2331 / 1663 / 1273 bytes for `L` / `M` / `Q` / `H`). Since 8.3, any
+other level, size, margin or color still renders (as `L`, clamped to the
+nearest bound, or masked to 24 bits) but triggers a deprecation; 9.0 throws an
+`InvalidArgumentException` instead. See [Exceptions](#exceptions) for text that
+does not fit.
 
 ### Caching of service responses
 
@@ -79,7 +81,8 @@ missing, not a string (`?text[]=…`), empty or whitespace-only, longer than
 `phpqrcode.limits.max_text_length`, or too long for the requested error
 correction level (in byte mode at most 2953 / 2331 / 1663 / 1273 bytes for
 `L` / `M` / `Q` / `H`), and when `size` (1–10) or `margin` (0–100) is out of
-range. A margin above 75 renders the same image as 75.
+range. A margin above 75 renders the same image as 75 and shares its ETag; a
+custom `PHPQRCodeInterface` implementation receives it as 75.
 
 Use routes with Twig
 ```twig

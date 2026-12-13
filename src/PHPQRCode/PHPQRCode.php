@@ -36,16 +36,9 @@ use Symfony\Component\HttpFoundation\Response;
 class PHPQRCode implements PHPQRCodeInterface
 {
     /**
-     * Largest module size in pixels; a larger one is clamped (deprecated since
-     * 8.3, 9.0 throws). The renderer (chillerlan/php-qrcode) has the same bound.
+     * Longest part of an unknown level quoted in its deprecation message.
      */
-    private const int MAX_SIZE = 50;
-
-    /**
-     * Largest quiet zone in modules; a larger one is clamped (deprecated since
-     * 8.3, 9.0 throws). The renderer (chillerlan/php-qrcode) has the same bound.
-     */
-    private const int MAX_MARGIN = 75;
+    private const int QUOTED_LEVEL_LENGTH = 16;
 
     /**
      * Module types that represent a "dark" (foreground) pixel.
@@ -135,7 +128,7 @@ class PHPQRCode implements PHPQRCodeInterface
             'scale' => $this->clamp('size', $size, 1, self::MAX_SIZE),
             'addQuietzone' => $margin > 0,
             'quietzoneSize' => $this->clamp('margin', $margin, 0, self::MAX_MARGIN),
-            'moduleValues' => $this->moduleValues($back_color, $fore_color, $markup),
+            'moduleValues' => $this->moduleValues($this->color('back_color', $back_color), $this->color('fore_color', $fore_color), $markup),
         ];
     }
 
@@ -152,9 +145,27 @@ class PHPQRCode implements PHPQRCodeInterface
             return $normalized;
         }
 
-        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the error correction level "%s" to %s is deprecated and falls back to "L"; it will throw an InvalidArgumentException in 9.0. Pass L, M, Q or H.', $level, PHPQRCodeInterface::class), \E_USER_DEPRECATED);
+        // the level may come from untrusted input: quote a bounded, escaped part
+        $quoted = addcslashes(substr($level, 0, self::QUOTED_LEVEL_LENGTH), "\0..\37\"\\\177..\377").(\strlen($level) > self::QUOTED_LEVEL_LENGTH ? '...' : '');
+        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the error correction level "%s" to %s is deprecated and falls back to "L"; it will throw an InvalidArgumentException in 9.0. Pass L, M, Q or H.', $quoted, PHPQRCodeInterface::class), \E_USER_DEPRECATED);
 
         return 'L';
+    }
+
+    /**
+     * A color is 0xRRGGBB. Bits outside 0x000000-0xFFFFFF are masked off,
+     * deprecated since 8.3: the image silently shows another color, so 9.0
+     * rejects it.
+     */
+    private function color(string $parameter, int $color): int
+    {
+        if ($color >= 0x000000 && $color <= 0xFFFFFF) {
+            return $color;
+        }
+
+        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is masked to 0x%06X; it will throw an InvalidArgumentException in 9.0. Pass 0x000000-0xFFFFFF.', $parameter, $color, PHPQRCodeInterface::class, $color & 0xFFFFFF), \E_USER_DEPRECATED);
+
+        return $color & 0xFFFFFF;
     }
 
     /**

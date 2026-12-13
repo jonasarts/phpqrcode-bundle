@@ -84,11 +84,14 @@ rewrite and the colour fix work:
   is case-insensitive; swept over invalid levels, each renders as `L` and
   triggers exactly one deprecation (valid ones none).
 - **Input contract:** swept over values below, at and above the bounds, `size`
-  1–50 and `margin` 0–75 render without a deprecation; a value outside renders
-  as the nearest bound and triggers exactly one deprecation. Text beyond the
-  capacity of `H` (1273 bytes) and `L` (2953 bytes) throws chillerlan's
-  `QRCodeDataException` (exact class) on both formats; at the capacity it
-  renders.
+  1–50, `margin` 0–75 and both colors 0x000000–0xFFFFFF render without a
+  deprecation; a value outside renders as the nearest bound (colors: the low
+  24 bits) and triggers exactly one deprecation. An unknown level is quoted in
+  its deprecation bounded and escaped. Text beyond the capacity of `H` (1273
+  bytes) and `L` (2953 bytes) throws chillerlan's `QRCodeDataException` (exact
+  class, capacity message) on both formats; at the capacity it renders. The
+  invariant guard of `render()` (a `GdImage` instead of bytes) throws the
+  bundle's `UnexpectedValueException` with its message.
 - **Edge cases:** `margin = 0` still produces a decodable code; the ETag is
   deterministic for equal input and differs for different input.
 - **SVG background:** one `<rect>` covering the viewBox below the modules, no
@@ -97,17 +100,22 @@ rewrite and the colour fix work:
 `FinalityConventionTest` sweeps `src/`: every concrete class is `final`,
 marked `@final`, or a listed exception (only the bundle class).
 
-`ExceptionContractTest` sweeps `src/`: every `throw new` throws one of the
-bundle's own exceptions (base interface `PHPQRCodeException`); each of them is
-final and extends the SPL or Symfony exception of the same name; and the
-public API (`PHPQRCodeInterface`, `PHPQRCode`, the route actions) has `@throws`
-naming existing classes. PHPStan checks that every method documents the
+`ExceptionContractTest` sweeps `src/` by tokens: every `throw` is a
+`throw new` of one of the bundle's own exceptions (base interface
+`PHPQRCodeException`; a rethrow or a helper call fails); each of them is final
+and extends exactly the listed SPL or Symfony exception of the same name; and
+the public API (`PHPQRCodeInterface`, `PHPQRCode`, the route actions) has
+`@throws` naming existing classes (every type of a union), the class the same
+as its interface. PHPStan checks that every method in `src/` documents the
 checked exceptions it throws (see `phpstan.dist.neon`).
 
-`Controller/ServiceDeprecationTest` sweeps every margin (0–100) and size
-(1–10) the routes accept, and configured default margins around 75: the
-controller never triggers the service's out-of-range deprecation, and a margin
-above 75 renders the same image as 75.
+`Controller/ServiceDeprecationTest` sweeps, against a recording spy, every
+margin (0–100) and size (1–10) the routes accept and every configured default
+margin: the service receives `min(margin, 75)` and the size unchanged. With
+the real service, margins 75, 76 and 100 render as the service renders 75, 74
+differs, and no deprecation is triggered. `ConditionalRequestTest` also pins
+that margins 76–100 share the ETag of 75, and that a scalar `text` renders
+like its string form.
 
 `FinalAnnotationTest` proves the `@final` deprecation: Symfony's
 `DebugClassLoader` reports a subclass of `PHPQRCode` or `PHPQRCodeController`

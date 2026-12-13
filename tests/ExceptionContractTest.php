@@ -14,7 +14,10 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
 
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use PHPUnit\Framework\TestCase;
@@ -39,15 +42,22 @@ final class ExceptionContractTest extends TestCase
 {
     private const string SRC = __DIR__.'/../src';
 
+    /** Each own exception and the exact class it extends (thrown before 8.3, or the SPL class). */
+    private const array PARENTS = [
+        BadRequestHttpException::class => \Symfony\Component\HttpKernel\Exception\BadRequestHttpException::class,
+        InvalidConfigurationException::class => \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class,
+        UnexpectedValueException::class => \UnexpectedValueException::class,
+    ];
+
     /**
-     * Swept over src/Exception/: every class is final, implements the base
-     * interface and extends the SPL or framework exception of the same short
-     * name, so a `catch` for the exception the bundle threw before keeps
-     * working.
+     * Swept over src/Exception/: every class is listed with its parent, final,
+     * implements the base interface and extends exactly the listed SPL or
+     * Symfony exception of the same short name, so a `catch` for the exception
+     * the bundle threw before keeps working.
      */
     public function testEveryOwnExceptionIsFinalAndExtendsTheExceptionItReplaces(): void
     {
-        $classes = 0;
+        $classes = [];
 
         foreach (glob(self::SRC.'/Exception/*.php') ?: [] as $file) {
             $class = 'jonasarts\Bundle\PHPQRCodeBundle\Exception\\'.basename($file, '.php');
@@ -55,26 +65,24 @@ final class ExceptionContractTest extends TestCase
                 continue; // the base interface
             }
 
+            $this->assertArrayHasKey($class, self::PARENTS, $class.' is not listed with the exception it replaces');
             $reflection = new ReflectionClass($class);
-            $parent = $reflection->getParentClass();
             $this->assertTrue($reflection->isFinal(), $class.' is not final');
             $this->assertTrue($reflection->implementsInterface(PHPQRCodeException::class), $class.' does not implement '.PHPQRCodeException::class);
-            $this->assertNotFalse($parent, $class.' has no parent class');
-            $this->assertSame($reflection->getShortName(), $parent->getShortName(), $class.' does not extend the exception of the same name');
-            $this->assertTrue(
-                $parent->isInternal() || str_starts_with($parent->getName(), 'Symfony\\Component\\'),
-                $class.' extends '.$parent->getName().', neither an SPL nor a Symfony exception',
-            );
-            ++$classes;
+            $this->assertSame(self::PARENTS[$class], get_parent_class($class), $class.' does not extend the exception it replaces');
+            $this->assertSame($reflection->getShortName(), (new ReflectionClass(self::PARENTS[$class]))->getShortName(), $class.' does not have the short name of its parent');
+            $classes[] = $class;
         }
 
-        $this->assertSame(3, $classes);
+        $this->assertEqualsCanonicalizing(array_keys(self::PARENTS), $classes);
     }
 
     /**
-     * Swept over every PHP file in src/: each class thrown resolves, through the
-     * file's imports, to a class that implements the base interface. A thrown
-     * SPL or framework exception, or \Exception itself, fails here.
+     * Swept over every PHP file in src/, by tokens: every `throw` is a
+     * `throw new <Class>` (a rethrow, a helper or a factory call fails here,
+     * because the class it throws cannot be checked), and each class resolves,
+     * through the file's imports, to one that implements the base interface. A
+     * thrown SPL or framework exception, or \Exception itself, fails here.
      */
     public function testEveryThrownExceptionImplementsTheBaseInterface(): void
     {
@@ -83,19 +91,27 @@ final class ExceptionContractTest extends TestCase
         foreach ($this->sourceFiles() as $file) {
             $code = (string) file_get_contents($file->getPathname());
             preg_match('/^namespace\s+([^;]+);/m', $code, $namespace);
-            preg_match_all('/\bthrow\s+new\s+(\\\\?[\w\\\\]+)/', $code, $thrown);
             $imports = $this->imports($code);
+            $tokens = array_values(array_filter(
+                token_get_all($code),
+                static fn (array|string $token): bool => !\is_array($token) || !\in_array($token[0], [\T_WHITESPACE, \T_COMMENT, \T_DOC_COMMENT], true),
+            ));
 
-            foreach ($thrown[1] as $class) {
-                $resolved = match (true) {
-                    str_starts_with($class, '\\') => substr($class, 1),
-                    isset($imports[$class]) => $imports[$class],
-                    default => ($namespace[1] ?? '').'\\'.$class,
-                };
+            foreach ($tokens as $i => $token) {
+                if (!\is_array($token) || \T_THROW !== $token[0]) {
+                    continue;
+                }
 
+                $new = $tokens[$i + 1] ?? null;
+                $name = $tokens[$i + 2] ?? null;
+                $site = $file->getFilename().':'.$token[2];
+                $this->assertTrue(\is_array($new) && \T_NEW === $new[0], $site.': only `throw new <Class>` is allowed');
+                $this->assertTrue(\is_array($name) && \in_array($name[0], [\T_STRING, \T_NAME_QUALIFIED, \T_NAME_FULLY_QUALIFIED], true), $site.': only `throw new <Class>` is allowed');
+
+                $resolved = $this->resolve($name[1], $imports, $namespace[1] ?? '');
                 $this->assertTrue(
                     is_subclass_of($resolved, PHPQRCodeException::class),
-                    sprintf('%s throws %s, which does not implement %s', $file->getFilename(), $resolved, PHPQRCodeException::class),
+                    sprintf('%s throws %s, which does not implement %s', $site, $resolved, PHPQRCodeException::class),
                 );
                 ++$throws;
             }
@@ -107,9 +123,10 @@ final class ExceptionContractTest extends TestCase
 
     /**
      * Swept over the public API (the service interface and class, every route
-     * action of the controller): each method documents what it throws, and
-     * every `@throws` names a Throwable class that exists (resolved through the
-     * file's imports), so a typo or a stale class name fails here.
+     * action of the controller): each method documents what it throws, every
+     * type of every `@throws` (also in a union) names a Throwable class that
+     * exists (resolved through the file's imports), and the service class
+     * documents exactly what its interface does.
      */
     public function testThePublicApiDocumentsWhatItThrows(): void
     {
@@ -127,32 +144,51 @@ final class ExceptionContractTest extends TestCase
             }
         }
 
-        $documented = 0;
+        $documented = [];
 
         foreach ($methods as $method) {
             $name = $method->class.'::'.$method->getName().'()';
-            preg_match_all('/@throws\s+(\\\\?[\w\\\\]+)/', (string) $method->getDocComment(), $tags);
+            preg_match_all('/@throws\s+([\w\\\\|]+)/', (string) $method->getDocComment(), $tags);
             $this->assertNotSame([], $tags[1], $name.' has no @throws');
 
-            $file = (string) $method->getDeclaringClass()->getFileName();
-            $imports = $this->imports((string) file_get_contents($file));
-            $namespace = $method->getDeclaringClass()->getNamespaceName();
+            $declaring = $method->getDeclaringClass();
+            $imports = $this->imports((string) file_get_contents((string) $declaring->getFileName()));
+            $types = [];
 
-            foreach ($tags[1] as $class) {
-                $resolved = match (true) {
-                    str_starts_with($class, '\\') => substr($class, 1),
-                    isset($imports[$class]) => $imports[$class],
-                    default => $namespace.'\\'.$class,
-                };
-
-                $this->assertTrue(is_a($resolved, Throwable::class, true), sprintf('%s documents @throws %s, which is not a Throwable class', $name, $resolved));
+            foreach ($tags[1] as $tag) {
+                foreach (explode('|', $tag) as $class) {
+                    $resolved = $this->resolve($class, $imports, $declaring->getNamespaceName());
+                    $this->assertTrue(is_a($resolved, Throwable::class, true), sprintf('%s documents @throws %s, which is not a Throwable class', $name, $resolved));
+                    $types[] = $resolved;
+                }
             }
 
-            ++$documented;
+            sort($types);
+            $documented[$name] = $types;
         }
 
         // generatePNG/generateSVG on interface and class, four route actions
-        $this->assertSame(8, $documented);
+        $this->assertCount(8, $documented);
+
+        foreach (['generatePNG', 'generateSVG'] as $method) {
+            $this->assertSame(
+                $documented[PHPQRCodeInterface::class.'::'.$method.'()'],
+                $documented[PHPQRCode::class.'::'.$method.'()'],
+                $method.': the class documents other exceptions than its interface',
+            );
+        }
+    }
+
+    /**
+     * @param array<string, string> $imports
+     */
+    private function resolve(string $class, array $imports, string $namespace): string
+    {
+        return match (true) {
+            str_starts_with($class, '\\') => substr($class, 1),
+            isset($imports[$class]) => $imports[$class],
+            default => $namespace.'\\'.$class,
+        };
     }
 
     /**

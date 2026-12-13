@@ -22,13 +22,24 @@ use Symfony\Component\HttpFoundation\Response;
  * Renders a QR code into a cacheable inline HTTP response.
  *
  * In 8.x the only input it rejects is text that does not fit the error
- * correction level; an unknown $level and $size / $margin out of range still
- * render (normalized), but are deprecated and rejected in 9.0. The bundle's own
+ * correction level; an unknown $level and $size / $margin / colors out of range
+ * still render (normalized), but are deprecated and rejected in 9.0. The bundle's own
  * exceptions implement
  * {@see \jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException}.
  */
 interface PHPQRCodeInterface
 {
+    /**
+     * Largest module size in pixels (the renderer's bound).
+     */
+    public const int MAX_SIZE = 50;
+
+    /**
+     * Largest quiet zone in modules (the renderer's bound). The bundle's
+     * controller never passes a larger margin.
+     */
+    public const int MAX_MARGIN = 75;
+
     /**
      * Renders $text as a PNG image (`image/png`).
      *
@@ -39,14 +50,17 @@ interface PHPQRCodeInterface
      *                           insensitive); another value is deprecated since
      *                           8.3 and falls back to "L" (9.0 throws an
      *                           InvalidArgumentException)
-     * @param int    $size       module size in pixels, 1-50; another value is
-     *                           deprecated since 8.3 and clamped (9.0 throws an
+     * @param int    $size       module size in pixels, 1-MAX_SIZE (50);
+     *                           another value is deprecated since 8.3 and
+     *                           clamped (9.0 throws an InvalidArgumentException)
+     * @param int    $margin     quiet zone in modules, 0-MAX_MARGIN (75);
+     *                           another value is deprecated since 8.3 and
+     *                           clamped (9.0 throws an InvalidArgumentException)
+     * @param int    $back_color background color, 0x000000-0xFFFFFF; another
+     *                           value is deprecated since 8.3 and masked to
+     *                           its low 24 bits (9.0 throws an
      *                           InvalidArgumentException)
-     * @param int    $margin     quiet zone in modules, 0-75; another value is
-     *                           deprecated since 8.3 and clamped (9.0 throws an
-     *                           InvalidArgumentException)
-     * @param int    $back_color background color as 0xRRGGBB
-     * @param int    $fore_color foreground color as 0xRRGGBB
+     * @param int    $fore_color foreground color, same range as $back_color
      *
      * @throws QRCodeDataException      $text does not fit the error correction
      *                                  level (passes through from
@@ -68,14 +82,17 @@ interface PHPQRCodeInterface
      *                           insensitive); another value is deprecated since
      *                           8.3 and falls back to "L" (9.0 throws an
      *                           InvalidArgumentException)
-     * @param int    $size       module size in pixels, 1-50; another value is
-     *                           deprecated since 8.3 and clamped (9.0 throws an
+     * @param int    $size       module size in pixels, 1-MAX_SIZE (50);
+     *                           another value is deprecated since 8.3 and
+     *                           clamped (9.0 throws an InvalidArgumentException)
+     * @param int    $margin     quiet zone in modules, 0-MAX_MARGIN (75);
+     *                           another value is deprecated since 8.3 and
+     *                           clamped (9.0 throws an InvalidArgumentException)
+     * @param int    $back_color background color, 0x000000-0xFFFFFF; another
+     *                           value is deprecated since 8.3 and masked to
+     *                           its low 24 bits (9.0 throws an
      *                           InvalidArgumentException)
-     * @param int    $margin     quiet zone in modules, 0-75; another value is
-     *                           deprecated since 8.3 and clamped (9.0 throws an
-     *                           InvalidArgumentException)
-     * @param int    $back_color background color as 0xRRGGBB
-     * @param int    $fore_color foreground color as 0xRRGGBB
+     * @param int    $fore_color foreground color, same range as $back_color
      *
      * @throws QRCodeDataException      $text does not fit the error correction
      *                                  level (passes through from

@@ -19,71 +19,68 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The service deprecates a margin above 75 (9.0 throws), while the routes and
- * `phpqrcode.default.margin` accept up to 100 (BC). A request the controller
- * accepts must never trigger that deprecation, and must render the same image
- * as before (a margin above 75 always rendered as 75).
- *
- * The deprecation is silenced (`@trigger_error`), so PHPUnit does not see it;
- * a local error handler collects it.
+ * The service deprecates a margin above PHPQRCodeInterface::MAX_MARGIN (75;
+ * 9.0 throws), while the routes and `phpqrcode.default.margin` accept up to
+ * 100 (BC). The controller passes such a margin as 75 and everything else
+ * unchanged, so an accepted request never triggers the deprecation and renders
+ * the same image as before (a margin above 75 always rendered as 75).
  */
 final class ServiceDeprecationTest extends TestCase
 {
     /**
      * Swept over every margin (0-100) and size (1-10) the parameterized routes
-     * accept, on both formats.
+     * accept, on both formats, against a spy: the service receives
+     * min($margin, 75) and the size unchanged.
      */
-    public function testParameterizedRoutesNeverTriggerAServiceDeprecation(): void
+    public function testParameterizedRoutesPassTheMarginCappedAndTheSizeUnchanged(): void
     {
-        $controller = new PHPQRCodeController(new PHPQRCode(), 'Q', 4, 3, 1500);
-        $render = static fn (string $format, int $size, int $margin): string => (string) ('png' === $format
-            ? $controller->getQRCodePNGAction(Request::create('/?text=sweep'), 'L', $size, $margin)
-            : $controller->getQRCodeSVGAction(Request::create('/?text=sweep'), 'L', $size, $margin))->getContent();
-
-        $deprecations = $this->collectDeprecations(static function () use ($render): void {
-            foreach (['png', 'svg'] as $format) {
-                for ($margin = 0; $margin <= 100; ++$margin) {
-                    $render($format, 1, $margin);
-                }
-
-                for ($size = 1; $size <= 10; ++$size) {
-                    $render($format, $size, 0);
-                }
-            }
-        });
-
-        self::assertSame([], $deprecations);
+        $spy = new PHPQRCodeSpy();
+        $controller = new PHPQRCodeController($spy, 'Q', 4, 3, 1500);
 
         foreach (['png', 'svg'] as $format) {
-            self::assertSame(md5($render($format, 1, 75)), md5($render($format, 1, 76)), $format.' margin 76');
-            self::assertSame(md5($render($format, 1, 75)), md5($render($format, 1, 100)), $format.' margin 100');
+            for ($size = 1; $size <= 10; ++$size) {
+                for ($margin = 0; $margin <= 100; ++$margin) {
+                    $spy->calls = [];
+                    'png' === $format
+                        ? $controller->getQRCodePNGAction(Request::create('/?text=sweep'), 'L', $size, $margin)
+                        : $controller->getQRCodeSVGAction(Request::create('/?text=sweep'), 'L', $size, $margin);
+
+                    self::assertSame([['generate'.strtoupper($format), $size, min($margin, 75)]], $spy->calls, sprintf('%s size %d margin %d', $format, $size, $margin));
+                }
+            }
         }
     }
 
     /**
-     * The default routes with a configured margin at and around the bound
-     * (`phpqrcode.default.margin` accepts 0-100).
+     * The default routes with every margin `phpqrcode.default.margin` accepts.
      */
-    public function testDefaultRoutesNeverTriggerAServiceDeprecation(): void
+    public function testDefaultRoutesPassTheConfiguredMarginCapped(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            foreach ([0, 74, 75, 76, 100] as $margin) {
-                $controller = new PHPQRCodeController(new PHPQRCode(), 'H', 10, $margin, 1500);
-                $controller->getQRCodePNGwDefaultsAction(Request::create('/?text=defaults'));
-                $controller->getQRCodeSVGwDefaultsAction(Request::create('/?text=defaults'));
-            }
-        });
+        $spy = new PHPQRCodeSpy();
 
-        self::assertSame([], $deprecations);
+        for ($margin = 0; $margin <= 100; ++$margin) {
+            $controller = new PHPQRCodeController($spy, 'H', 10, $margin, 1500);
+            $spy->calls = [];
+            $controller->getQRCodePNGwDefaultsAction(Request::create('/?text=defaults'));
+            $controller->getQRCodeSVGwDefaultsAction(Request::create('/?text=defaults'));
+
+            self::assertSame([['generatePNG', 10, min($margin, 75)], ['generateSVG', 10, min($margin, 75)]], $spy->calls, 'margin '.$margin);
+        }
     }
 
     /**
-     * @param callable(): void $run
-     *
-     * @return list<string>
+     * With the real service, around the bound: no deprecation (the service's
+     * is silenced, so a local error handler collects it), margins above 75
+     * render as the service renders 75, and 74 differs from 75.
      */
-    private function collectDeprecations(callable $run): array
+    public function testRealRenderingAroundTheBound(): void
     {
+        $controller = new PHPQRCodeController(new PHPQRCode(), 'Q', 4, 3, 1500);
+        $service = new PHPQRCode();
+        $render = static fn (string $format, int $margin): string => md5((string) ('png' === $format
+            ? $controller->getQRCodePNGAction(Request::create('/?text=bound'), 'L', 1, $margin)
+            : $controller->getQRCodeSVGAction(Request::create('/?text=bound'), 'L', 1, $margin))->getContent());
+
         $deprecations = [];
         set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
             $deprecations[] = $message;
@@ -92,11 +89,18 @@ final class ServiceDeprecationTest extends TestCase
         }, \E_USER_DEPRECATED);
 
         try {
-            $run();
+            foreach (['png', 'svg'] as $format) {
+                $serviceAt75 = md5((string) ('png' === $format ? $service->generatePNG('bound', 'L', 1, 75) : $service->generateSVG('bound', 'L', 1, 75))->getContent());
+
+                self::assertSame($serviceAt75, $render($format, 75), $format.' margin 75');
+                self::assertSame($serviceAt75, $render($format, 76), $format.' margin 76');
+                self::assertSame($serviceAt75, $render($format, 100), $format.' margin 100');
+                self::assertNotSame($serviceAt75, $render($format, 74), $format.' margin 74');
+            }
         } finally {
             restore_error_handler();
         }
 
-        return $deprecations;
+        self::assertSame([], $deprecations);
     }
 }

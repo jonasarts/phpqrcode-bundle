@@ -333,6 +333,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $badRequest = $this->badRequest($client, $url);
         self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
         self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
+        self::assertMatchesRegularExpression('/^estimated data exceeds \d+ bits$/', $badRequest->getPrevious()->getMessage());
     }
 
     public function testSvgTextExceedingQrCapacityReturns400(): void
@@ -345,6 +346,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $badRequest = $this->badRequest($client, $url);
         self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
         self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
+        self::assertMatchesRegularExpression('/^estimated data exceeds \d+ bits$/', $badRequest->getPrevious()->getMessage());
     }
 
     public function testTextAtQrCapacityIsRendered(): void
