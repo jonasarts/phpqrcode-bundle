@@ -17,6 +17,7 @@ use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -27,6 +28,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class BundleExtensionTest extends TestCase
 {
+    use CollectsSilencedDeprecations;
+
     /**
      * @param array<string, mixed> $config
      */
@@ -88,6 +91,31 @@ final class BundleExtensionTest extends TestCase
         self::assertSame(100, $container->getParameter('phpqrcode.default.margin'));
     }
 
+    /**
+     * A configured margin above 75 renders as 75: exactly one silenced
+     * deprecation (9.0 rejects it), swept over 0-100.
+     */
+    public function testMarginAbove75IsDeprecated(): void
+    {
+        $deprecations = [];
+        self::collectSilencedDeprecations($deprecations);
+
+        try {
+            for ($margin = 0; $margin <= 100; ++$margin) {
+                $deprecations = [];
+                $container = $this->load(['default' => ['margin' => $margin]]);
+
+                self::assertSame($margin, $container->getParameter('phpqrcode.default.margin'));
+                $expected = $margin > 75
+                    ? [sprintf('Since jonasarts/phpqrcode-bundle 8.3: setting "phpqrcode.default.margin" to %d is deprecated and renders as 75; 9.0 rejects a margin above 75.', $margin)]
+                    : [];
+                self::assertSame($expected, $deprecations, 'margin '.$margin);
+            }
+        } finally {
+            self::stopCollectingDeprecations();
+        }
+    }
+
     public function testMarginAboveRouteLimitIsRejected(): void
     {
         // the parameterized routes reject margin > 100 with HTTP 400; the
@@ -108,7 +136,7 @@ final class BundleExtensionTest extends TestCase
         yield 'size 11' => [['default' => ['size' => 11]], 'size'];
         yield 'negative margin' => [['default' => ['margin' => -1]], 'margin'];
         yield 'max_text_length 0' => [['limits' => ['max_text_length' => 0]], 'max_text_length'];
-        // no QR code holds more than 2953 bytes (level L, byte mode)
+        // in byte mode no QR code holds more than 2953 bytes (level L)
         yield 'max_text_length above QR capacity' => [['limits' => ['max_text_length' => 2954]], 'max_text_length'];
         yield 'role true' => [['access' => ['role' => true]], 'role'];
         yield 'role integer' => [['access' => ['role' => 1]], 'role'];

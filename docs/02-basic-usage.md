@@ -64,6 +64,10 @@ In that case adjust the response before returning it:
     return $response;
 ```
 
+Render such content inline in your own controller (or as a data URI in the
+page); do not send it through the bundle's routes, where the text is part of
+the URL and ends up in access logs and the browser history.
+
 The bundle's own routes switch to `private` automatically when
 `phpqrcode.access.role` is set. They also use a weak ETag derived from the
 request (format, level, size, margin, text), so a revalidation
@@ -82,7 +86,13 @@ missing, not a string (`?text[]=…`), empty or whitespace-only, longer than
 correction level (in byte mode at most 2953 / 2331 / 1663 / 1273 bytes for
 `L` / `M` / `Q` / `H`), and when `size` (1–10) or `margin` (0–100) is out of
 range. A margin above 75 renders the same image as 75 and shares its ETag; a
-custom `PHPQRCodeInterface` implementation receives it as 75.
+custom `PHPQRCodeInterface` implementation receives it as 75. Since 8.3 such a
+margin is deprecated (in the route and in `phpqrcode.default.margin`); 9.0
+answers it with HTTP 400 and rejects it in the configuration. A path value
+that is not a number of at most 9 digits matches no route (HTTP 404).
+
+Only public content belongs in `?text=`: it is part of the URL (see the
+security note in the [installation docs](01-install.md)).
 
 Use routes with Twig
 ```twig

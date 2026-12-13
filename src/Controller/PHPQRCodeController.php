@@ -18,6 +18,7 @@ use chillerlan\QRCode\QRCodeException;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
+use Stringable;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,6 +33,13 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/qr')]
 class PHPQRCodeController extends AbstractController
 {
+    /**
+     * At most 9 digits, so a path value always fits an int (also on 32-bit):
+     * on Symfony 7.x a longer number made the int coercion of the action
+     * argument fail with a TypeError (HTTP 500) before the access check.
+     */
+    private const array PATH_REQUIREMENTS = ['level' => 'L|M|Q|H', 'size' => '\d{1,9}', 'margin' => '\d{1,9}'];
+
     public function __construct(
         private readonly PHPQRCodeInterface $qr,
         private readonly string $defaultLevel,
@@ -56,7 +64,7 @@ class PHPQRCodeController extends AbstractController
      * @throws QRCodeException
      * @throws UnexpectedValueException
      */
-    #[Route('/png/{level}/{size}/{margin}', name: 'qrcode_png', requirements: ['level' => 'L|M|Q|H', 'size' => '\d+', 'margin' => '\d+'])]
+    #[Route('/png/{level}/{size}/{margin}', name: 'qrcode_png', requirements: self::PATH_REQUIREMENTS)]
     public function getQRCodePNGAction(Request $request, string $level, int $size, int $margin): Response
     {
         $this->denyUnlessAllowed();
@@ -106,7 +114,7 @@ class PHPQRCodeController extends AbstractController
      * @throws QRCodeException
      * @throws UnexpectedValueException
      */
-    #[Route('/svg/{level}/{size}/{margin}', name: 'qrcode_svg', requirements: ['level' => 'L|M|Q|H', 'size' => '\d+', 'margin' => '\d+'])]
+    #[Route('/svg/{level}/{size}/{margin}', name: 'qrcode_svg', requirements: self::PATH_REQUIREMENTS)]
     public function getQRCodeSVGAction(Request $request, string $level, int $size, int $margin): Response
     {
         $this->denyUnlessAllowed();
@@ -156,8 +164,8 @@ class PHPQRCodeController extends AbstractController
      * Read and validate the ?text= query parameter (required, string,
      * DoS-bounded). Read via all(): InputBag::getString() would throw Symfony's
      * BadRequestException for an array (`?text[]=`) instead of the bundle's.
-     * A scalar (only possible in a request built in code) is cast, as
-     * getString() did.
+     * A scalar or Stringable (only possible in a request built in code) is
+     * cast, as getString() did.
      *
      * @throws BadRequestHttpException
      */
@@ -165,7 +173,7 @@ class PHPQRCodeController extends AbstractController
     {
         $text = $request->query->all()['text'] ?? '';
 
-        if (\is_scalar($text)) {
+        if (\is_scalar($text) || $text instanceof Stringable) {
             $text = (string) $text;
         }
 
@@ -187,7 +195,9 @@ class PHPQRCodeController extends AbstractController
     }
 
     /**
-     * Clamp/whitelist the numeric route parameters.
+     * Whitelist the numeric route parameters. A margin above
+     * PHPQRCodeInterface::MAX_MARGIN (75) renders as 75, deprecated since 8.3:
+     * 9.0 answers it with HTTP 400.
      *
      * @throws BadRequestHttpException
      */
@@ -199,6 +209,10 @@ class PHPQRCodeController extends AbstractController
 
         if ($margin < 0 || $margin > 100) {
             throw new BadRequestHttpException('Parameter "margin" must be between 0 and 100.');
+        }
+
+        if ($margin > PHPQRCodeInterface::MAX_MARGIN) {
+            @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: requesting a QR code with the margin %d is deprecated and renders as %2$d; 9.0 answers a margin above %2$d with HTTP 400.', $margin, PHPQRCodeInterface::MAX_MARGIN), \E_USER_DEPRECATED);
         }
     }
 
@@ -237,10 +251,10 @@ class PHPQRCodeController extends AbstractController
      */
     private function qrResponse(Request $request, string $format, string $text, string $level, int $size, int $margin): Response
     {
-        // the routes and phpqrcode.default.margin accept up to 100 (BC; 9.0
-        // lowers that), which renders as the service's maximum: pass that, so
-        // an accepted request never triggers the service's out-of-range
-        // deprecation and one image has one ETag
+        // the routes and phpqrcode.default.margin accept up to 100 (BC;
+        // deprecated above 75, 9.0 rejects it), which renders as the service's
+        // maximum: pass that, so an accepted request never triggers the
+        // service's out-of-range deprecation and one image has one ETag
         $margin = min($margin, PHPQRCodeInterface::MAX_MARGIN);
 
         $etag = hash('xxh128', implode("\n", [$format, $level, $size, $margin, $text]));

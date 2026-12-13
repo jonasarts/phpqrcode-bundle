@@ -49,8 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PHPQRCodeInterface` implementation behind the routes now receives at most
   75. Margins 76–100 share the ETag of 75 (one image, one cache entry), so
   cached copies for them revalidate once.
-- A scalar `text` in a request built in code (e.g. `['text' => 123]`) is still
-  cast to a string, as `InputBag::getString()` did.
+- A scalar or `Stringable` `text` in a request built in code (e.g.
+  `['text' => 123]`) is still cast to a string, as `InputBag::getString()` did.
+- The docs give the real worst case of the routes (about 0.5 s CPU and 100+ MB
+  for the largest PNG), a rate-limit example and how to register only the
+  default routes, and warn against secrets and personal data in `?text=`
+  (access logs, browser history).
 
 ### Deprecated
 
@@ -61,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   silenced `E_USER_DEPRECATED`; 9.0 throws an `InvalidArgumentException`. The
   bundle's routes and configuration never pass such a value. The message
   quotes at most 16 bytes of an unknown level, escaped.
+- A `margin` of 76–100 in the parameterized routes or in
+  `phpqrcode.default.margin` (it renders as 75) triggers a silenced
+  `E_USER_DEPRECATED`; 9.0 answers it with HTTP 400 and rejects it in the
+  configuration. This sets the lower margin maximum announced in 8.2 to 75,
+  the largest quiet zone the renderer draws.
 - Planned for 9.0: the exceptions of chillerlan/php-qrcode no longer pass
   through `generatePNG()` / `generateSVG()`; they are wrapped in the bundle's
   own exceptions, with the chillerlan exception as the previous one (text that
@@ -68,6 +77,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `chillerlan\QRCode\Data\QRCodeDataException`). They are not wrapped in 8.x
   because `QRCodeDataException` is final: no wrapper could extend it, so
   existing `catch` blocks for it would break.
+
+### Fixed
+
+- The `size` and `margin` path values of the parameterized routes match at
+  most 9 digits; a longer value matches no route (HTTP 404). On Symfony 7.x a
+  number beyond `PHP_INT_MAX` failed the int coercion of the action argument
+  with a `TypeError` (HTTP 500), before the access check.
 
 ## [8.2.0] - 2026-11-29
 

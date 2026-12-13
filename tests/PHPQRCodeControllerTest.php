@@ -18,10 +18,12 @@ use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException as SymfonyBadRequestHttpException;
 
 final class PHPQRCodeControllerTest extends WebTestCase
@@ -122,6 +124,8 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertStringStartsWith("\x89PNG", (string) $response->getContent());
         self::assertGreaterThan(0, \strlen((string) $response->getContent()));
         self::assertTrue($response->headers->hasCacheControlDirective('public'));
+        self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        self::assertFalse($response->headers->has('Content-Security-Policy'));
     }
 
     /**
@@ -151,6 +155,17 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/svg+xml', $response->headers->get('Content-Type'));
         self::assertStringContainsString('<svg', (string) $response->getContent());
+        $this->assertSvgSecurityHeaders($response);
+    }
+
+    /**
+     * An SVG opened directly is a document in the app's origin: the route must
+     * keep the service's sandboxing CSP and nosniff.
+     */
+    private function assertSvgSecurityHeaders(Response $response): void
+    {
+        self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        self::assertSame("default-src 'none'; style-src 'unsafe-inline'; sandbox", $response->headers->get('Content-Security-Policy'));
     }
 
     public function testSvgParameterizedRoutePassesPathValues(): void
@@ -163,6 +178,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('image/svg+xml', $response->headers->get('Content-Type'));
         self::assertSame((new PHPQRCode())->generateSVG('Test', 'M', 2, 1)->getContent(), $response->getContent());
+        $this->assertSvgSecurityHeaders($response);
     }
 
     /**
@@ -187,10 +203,28 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame(200, $client->getResponse()->getStatusCode());
     }
 
-    public function testInvalidLevelReturns404(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function unmatchedPaths(): iterable
+    {
+        foreach (['png', 'svg'] as $format) {
+            yield $format.' unknown level' => ['/qr/'.$format.'/X/4/3?text=Test'];
+            yield $format.' lowercase level' => ['/qr/'.$format.'/q/4/3?text=Test'];
+            yield $format.' size not a number' => ['/qr/'.$format.'/Q/abc/3?text=Test'];
+            yield $format.' negative size' => ['/qr/'.$format.'/Q/-1/3?text=Test'];
+            // more than 9 digits: on Symfony 7.x the int coercion overflowed (HTTP 500)
+            yield $format.' size of 10 digits' => ['/qr/'.$format.'/Q/1000000000/3?text=Test'];
+            yield $format.' size beyond PHP_INT_MAX' => ['/qr/'.$format.'/Q/99999999999999999999/3?text=Test'];
+            yield $format.' margin beyond PHP_INT_MAX' => ['/qr/'.$format.'/Q/4/99999999999999999999?text=Test'];
+        }
+    }
+
+    #[DataProvider('unmatchedPaths')]
+    public function testUnmatchedPathReturns404(string $url): void
     {
         $client = $this->browser();
-        $client->request('GET', '/qr/png/X/4/3?text=Test');
+        $client->request('GET', $url);
 
         self::assertSame(404, $client->getResponse()->getStatusCode());
     }
@@ -200,19 +234,28 @@ final class PHPQRCodeControllerTest extends WebTestCase
      */
     public static function sizeAndMarginBounds(): iterable
     {
+        $size = 'Parameter "size" must be between 1 and 10.';
+        $margin = 'Parameter "margin" must be between 0 and 100.';
+
         foreach (['png', 'svg'] as $format) {
-            yield $format.' size 0' => [$format, 0, 3, 400, '"size"'];
+            yield $format.' size 0' => [$format, 0, 3, 400, $size];
             yield $format.' size 1' => [$format, 1, 3, 200, null];
             yield $format.' size 10' => [$format, 10, 3, 200, null];
-            yield $format.' size 11' => [$format, 11, 3, 400, '"size"'];
+            yield $format.' size 11' => [$format, 11, 3, 400, $size];
+            yield $format.' size of 9 digits' => [$format, 999999999, 3, 400, $size];
             yield $format.' margin 0' => [$format, 4, 0, 200, null];
             yield $format.' margin 100' => [$format, 4, 100, 200, null];
-            yield $format.' margin 101' => [$format, 4, 101, 400, '"margin"'];
+            yield $format.' margin 101' => [$format, 4, 101, 400, $margin];
+            yield $format.' margin of 9 digits' => [$format, 4, 999999999, 400, $margin];
         }
     }
 
+    /**
+     * The messages are part of the contract (kept in a minor), so they are
+     * compared in full.
+     */
     #[DataProvider('sizeAndMarginBounds')]
-    public function testSizeAndMarginBounds(string $format, int $size, int $margin, int $expectedStatus, ?string $rejectedParameter): void
+    public function testSizeAndMarginBounds(string $format, int $size, int $margin, int $expectedStatus, ?string $expectedMessage): void
     {
         $client = $this->browser();
         $url = sprintf('/qr/%s/L/%d/%d?text=Test', $format, $size, $margin);
@@ -220,8 +263,8 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
         self::assertSame($expectedStatus, $client->getResponse()->getStatusCode());
 
-        if (null !== $rejectedParameter) {
-            self::assertStringContainsString('Parameter '.$rejectedParameter, $this->badRequest($client, $url)->getMessage());
+        if (null !== $expectedMessage) {
+            self::assertSame($expectedMessage, $this->badRequest($client, $url)->getMessage());
         }
     }
 
@@ -266,7 +309,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('is required and must not be empty', $this->badRequest($client, $url)->getMessage());
+        self::assertSame('Parameter "text" is required and must not be empty.', $this->badRequest($client, $url)->getMessage());
     }
 
     /**
@@ -313,7 +356,35 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('exceeds the maximum length of 1500 bytes', $this->badRequest($client, $url)->getMessage());
+        self::assertSame('Parameter "text" exceeds the maximum length of 1500 bytes.', $this->badRequest($client, $url)->getMessage());
+    }
+
+    /**
+     * The limit counts bytes, not characters: 750 "ä" are 1500 bytes, 751 are
+     * 1502 bytes (but only 751 characters).
+     */
+    public function testMaxLengthCountsBytes(): void
+    {
+        $client = $this->browser();
+        $client->request('GET', '/qr/png/L/1/0?text='.rawurlencode(str_repeat('ä', 750)));
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+
+        $url = '/qr/png/L/1/0?text='.rawurlencode(str_repeat('ä', 751));
+        self::assertSame('Parameter "text" exceeds the maximum length of 1500 bytes.', $this->badRequest($client, $url)->getMessage());
+    }
+
+    /**
+     * A configured `phpqrcode.limits.max_text_length` reaches the routes.
+     */
+    public function testConfiguredMaxTextLengthIsEnforced(): void
+    {
+        $client = self::createClient(['environment' => TestKernel::CUSTOM_ENV]);
+        $limit = TestKernel::CUSTOM_MAX_TEXT_LENGTH;
+
+        $this->fetchOk($client, '/qr/png?text='.str_repeat('a', $limit));
+
+        $url = '/qr/png?text='.str_repeat('a', $limit + 1);
+        self::assertSame(sprintf('Parameter "text" exceeds the maximum length of %d bytes.', $limit), $this->badRequest($client, $url)->getMessage());
     }
 
     /**
@@ -331,7 +402,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
         $badRequest = $this->badRequest($client, $url);
-        self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
+        self::assertSame('Parameter "text" is too long for error correction level "H".', $badRequest->getMessage());
         self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
         self::assertMatchesRegularExpression('/^estimated data exceeds \d+ bits$/', $badRequest->getPrevious()->getMessage());
     }
@@ -344,7 +415,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
         $badRequest = $this->badRequest($client, $url);
-        self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
+        self::assertSame('Parameter "text" is too long for error correction level "H".', $badRequest->getMessage());
         self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
         self::assertMatchesRegularExpression('/^estimated data exceeds \d+ bits$/', $badRequest->getPrevious()->getMessage());
     }
@@ -375,6 +446,39 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * The access check runs before anything else: an anonymous request is
+     * answered with 401 even when it is invalid (instead of revealing the 400)
+     * or carries the ETag (computable from the inputs) of a cached copy
+     * (instead of a 304).
+     */
+    #[DataProvider('allRoutes')]
+    public function testAccessIsCheckedBeforeValidationAndRevalidation(string $url): void
+    {
+        $client = self::createClient(['environment' => TestKernel::SECURED_ENV]);
+        $granted = ['PHP_AUTH_USER' => 'granted', 'PHP_AUTH_PW' => 'secret'];
+
+        $client->request('GET', $url, server: $granted);
+        $etag = $client->getResponse()->getEtag();
+        self::assertNotNull($etag);
+
+        $client->request('GET', $url, server: ['HTTP_IF_NONE_MATCH' => $etag]);
+        self::assertSame(401, $client->getResponse()->getStatusCode(), 'anonymous with the ETag');
+
+        $client->request('GET', explode('?', $url)[0]);
+        self::assertSame(401, $client->getResponse()->getStatusCode(), 'anonymous without text');
+
+        $client->request('GET', str_replace('/Q/4/3', '/Q/11/3', $url));
+        self::assertSame(401, $client->getResponse()->getStatusCode(), 'anonymous with an invalid size');
+
+        // granted with the ETag: 304, and not storable by shared caches either
+        $client->request('GET', $url, server: $granted + ['HTTP_IF_NONE_MATCH' => $etag]);
+        $response = $client->getResponse();
+        self::assertSame(304, $response->getStatusCode(), 'granted with the ETag');
+        self::assertTrue($response->headers->hasCacheControlDirective('private'));
+        self::assertFalse($response->headers->hasCacheControlDirective('public'));
     }
 
     #[DataProvider('allRoutes')]
@@ -416,7 +520,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
     public function testAccessRoleWithoutSecurityBundleFailsAtBoot(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageMatches('/security-bundle/');
+        $this->expectExceptionMessage('"phpqrcode.access.role" is set, but Symfony\'s authorization checker is not available. Install and enable symfony/security-bundle (with a firewall covering the /qr routes), or remove "phpqrcode.access.role".');
 
         self::bootKernel(['environment' => TestKernel::MISCONFIGURED_ENV]);
     }
@@ -434,5 +538,8 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
         self::assertTrue($container->has(PHPQRCodeController::class));
         self::assertInstanceOf(PHPQRCodeController::class, $container->get(PHPQRCodeController::class));
+        // the service is private: PHPQRCodeInterface via DI is the API
+        self::assertFalse($container->has(PHPQRCode::class));
+        self::assertFalse($container->has(PHPQRCodeInterface::class));
     }
 }

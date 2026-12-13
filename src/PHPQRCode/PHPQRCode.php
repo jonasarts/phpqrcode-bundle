@@ -163,7 +163,9 @@ class PHPQRCode implements PHPQRCodeInterface
             return $color;
         }
 
-        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is masked to 0x%06X; it will throw an InvalidArgumentException in 9.0. Pass 0x000000-0xFFFFFF.', $parameter, $color, PHPQRCodeInterface::class, $color & 0xFFFFFF), \E_USER_DEPRECATED);
+        // as callers write it: 0x... (a negative value would print as its two's complement)
+        $given = $color < 0 ? (string) $color : sprintf('0x%X', $color);
+        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %s to %s is deprecated and is masked to 0x%06X; it will throw an InvalidArgumentException in 9.0. Pass 0x000000-0xFFFFFF.', $parameter, $given, PHPQRCodeInterface::class, $color & 0xFFFFFF), \E_USER_DEPRECATED);
 
         return $color & 0xFFFFFF;
     }
@@ -207,7 +209,7 @@ class PHPQRCode implements PHPQRCodeInterface
     }
 
     /**
-     * Convert a 0xRRGGBB integer to a [R, G, B] array (0-255), for GD/EPS/FPDF output.
+     * Convert a 0xRRGGBB integer to a [R, G, B] array (0-255), for the PNG (GD) output.
      *
      * @return array{0: int, 1: int, 2: int}
      */
@@ -221,7 +223,7 @@ class PHPQRCode implements PHPQRCodeInterface
     }
 
     /**
-     * Convert a 0xRRGGBB integer to a "#rrggbb" string, for markup output (SVG/HTML/Imagick).
+     * Convert a 0xRRGGBB integer to a "#rrggbb" string, for the SVG output.
      */
     private function hexToString(int $color): string
     {

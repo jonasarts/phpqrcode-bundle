@@ -20,6 +20,7 @@ use GdImage;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -28,6 +29,8 @@ use SimpleXMLElement;
 #[CoversClass(PHPQRCode::class)]
 final class PHPQRCodeTest extends TestCase
 {
+    use CollectsSilencedDeprecations;
+
     private PHPQRCode $service;
 
     protected function setUp(): void
@@ -183,11 +186,11 @@ final class PHPQRCodeTest extends TestCase
     {
         $text = str_repeat('a', 1000);
         $narrow = \strlen((string) $this->service->generateSVG($text, 'L', 1, 4)->getContent());
-        $wide = \strlen((string) $this->service->generateSVG($text, 'L', 1, 100)->getContent());
+        $wide = \strlen((string) $this->service->generateSVG($text, 'L', 1, PHPQRCodeInterface::MAX_MARGIN)->getContent());
 
-        // only the coordinates get longer ("M101 101" vs "M5 5"); with one path
+        // only the coordinates get longer ("M76 76" vs "M5 5"); with one path
         // segment per light module the wide variant was more than 5x larger
-        self::assertLessThan($narrow * 1.15, $wide, sprintf('margin 100: %d bytes, margin 4: %d bytes', $wide, $narrow));
+        self::assertLessThan($narrow * 1.15, $wide, sprintf('margin 75: %d bytes, margin 4: %d bytes', $wide, $narrow));
     }
 
     public function testPngDefaultsToBlackOnWhite(): void
@@ -239,11 +242,7 @@ final class PHPQRCodeTest extends TestCase
     public function testUnknownEccLevelIsDeprecatedAndFallsBackToL(): void
     {
         $deprecations = [];
-        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
-
-            return true;
-        }, \E_USER_DEPRECATED);
+        self::collectSilencedDeprecations($deprecations);
 
         try {
             foreach (['generatePNG', 'generateSVG'] as $method) {
@@ -264,7 +263,7 @@ final class PHPQRCodeTest extends TestCase
                 }
             }
         } finally {
-            restore_error_handler();
+            self::stopCollectingDeprecations();
         }
     }
 
@@ -303,11 +302,7 @@ final class PHPQRCodeTest extends TestCase
     public function testSizeAndMarginOutOfRangeAreDeprecatedAndClamped(): void
     {
         $deprecations = [];
-        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
-
-            return true;
-        }, \E_USER_DEPRECATED);
+        self::collectSilencedDeprecations($deprecations);
 
         try {
             foreach (['generatePNG', 'generateSVG'] as $method) {
@@ -344,7 +339,7 @@ final class PHPQRCodeTest extends TestCase
                 }
             }
         } finally {
-            restore_error_handler();
+            self::stopCollectingDeprecations();
         }
     }
 
@@ -356,16 +351,12 @@ final class PHPQRCodeTest extends TestCase
     public function testUnknownLevelIsQuotedBoundedAndEscaped(): void
     {
         $deprecations = [];
-        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
-
-            return true;
-        }, \E_USER_DEPRECATED);
+        self::collectSilencedDeprecations($deprecations);
 
         try {
             $this->service->generatePNG('escape', "Q\nforged: line\"\x00".str_repeat('x', 10000));
         } finally {
-            restore_error_handler();
+            self::stopCollectingDeprecations();
         }
 
         self::assertCount(1, $deprecations);
@@ -373,6 +364,27 @@ final class PHPQRCodeTest extends TestCase
         self::assertLessThan(300, \strlen($deprecations[0] ?? ''));
         self::assertStringNotContainsString("\n", $deprecations[0] ?? '');
         self::assertStringContainsString('level "Q\\nforged: line\\"\\000..." to ', $deprecations[0] ?? '');
+        // backslash, DEL and every byte above 0x7F are escaped as well; the
+        // ellipsis marks only a level longer than the 16 quoted bytes
+        $cases = [
+            'a\\b' => 'level "a\\\\b" to ',
+            "\xC3\xA4\x7F\xFF" => 'level "\\303\\244\\177\\377" to ',
+            str_repeat('z', 16) => 'level "'.str_repeat('z', 16).'" to ',
+            str_repeat('z', 17) => 'level "'.str_repeat('z', 16).'..." to ',
+        ];
+
+        self::collectSilencedDeprecations($deprecations);
+
+        try {
+            foreach ($cases as $level => $quoted) {
+                $deprecations = [];
+                $this->service->generatePNG('escape', $level);
+                self::assertCount(1, $deprecations, $quoted);
+                self::assertStringContainsString($quoted, implode("\n", $deprecations));
+            }
+        } finally {
+            self::stopCollectingDeprecations();
+        }
     }
 
     /**
@@ -384,11 +396,7 @@ final class PHPQRCodeTest extends TestCase
     public function testColorsOutOfRangeAreDeprecatedAndMasked(): void
     {
         $deprecations = [];
-        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
-
-            return true;
-        }, \E_USER_DEPRECATED);
+        self::collectSilencedDeprecations($deprecations);
 
         try {
             foreach (['generatePNG', 'generateSVG'] as $method) {
@@ -407,12 +415,13 @@ final class PHPQRCodeTest extends TestCase
                         $deprecations = [];
                         self::assertSame($expected, $render($outside), \sprintf('%s %s %d', $method, $parameter, $outside));
                         self::assertCount(1, $deprecations, \sprintf('%s %s %d', $method, $parameter, $outside));
-                        self::assertStringContainsString(\sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is masked to 0x%06X', $parameter, $outside, PHPQRCodeInterface::class, $outside & 0xFFFFFF), implode("\n", $deprecations));
+                        $given = $outside < 0 ? (string) $outside : \sprintf('0x%X', $outside);
+                        self::assertStringContainsString(\sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %s to %s is deprecated and is masked to 0x%06X', $parameter, $given, PHPQRCodeInterface::class, $outside & 0xFFFFFF), implode("\n", $deprecations));
                     }
                 }
             }
         } finally {
-            restore_error_handler();
+            self::stopCollectingDeprecations();
         }
     }
 

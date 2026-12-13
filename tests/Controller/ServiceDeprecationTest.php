@@ -15,6 +15,8 @@ namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Controller;
 
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -22,11 +24,16 @@ use Symfony\Component\HttpFoundation\Request;
  * The service deprecates a margin above PHPQRCodeInterface::MAX_MARGIN (75;
  * 9.0 throws), while the routes and `phpqrcode.default.margin` accept up to
  * 100 (BC). The controller passes such a margin as 75 and everything else
- * unchanged, so an accepted request never triggers the deprecation and renders
- * the same image as before (a margin above 75 always rendered as 75).
+ * unchanged, so an accepted request never triggers the service's deprecation
+ * and renders the same image as before (a margin above 75 always rendered as
+ * 75). The parameterized routes deprecate such a margin themselves (9.0
+ * answers HTTP 400); the configured default is deprecated by the
+ * configuration tree.
  */
 final class ServiceDeprecationTest extends TestCase
 {
+    use CollectsSilencedDeprecations;
+
     /**
      * Swept over every margin (0-100) and size (1-10) the parameterized routes
      * accept, on both formats, against a spy: the service receives
@@ -69,9 +76,46 @@ final class ServiceDeprecationTest extends TestCase
     }
 
     /**
-     * With the real service, around the bound: no deprecation (the service's
-     * is silenced, so a local error handler collects it), margins above 75
-     * render as the service renders 75, and 74 differs from 75.
+     * The parameterized routes accept a margin up to 100; above 75 exactly one
+     * silenced deprecation of the route (not of the service), swept over
+     * 0-100 on both formats. The default routes trigger none: the configured
+     * margin is deprecated once, at container build.
+     */
+    public function testParameterizedRoutesDeprecateAMarginAbove75(): void
+    {
+        $controller = new PHPQRCodeController(new PHPQRCodeSpy(), 'Q', 4, 3, 1500);
+        $deprecations = [];
+        self::collectSilencedDeprecations($deprecations);
+
+        try {
+            foreach (['png', 'svg'] as $format) {
+                for ($margin = 0; $margin <= 100; ++$margin) {
+                    $deprecations = [];
+                    'png' === $format
+                        ? $controller->getQRCodePNGAction(Request::create('/?text=sweep'), 'L', 4, $margin)
+                        : $controller->getQRCodeSVGAction(Request::create('/?text=sweep'), 'L', 4, $margin);
+
+                    $expected = $margin > 75
+                        ? [sprintf('Since jonasarts/phpqrcode-bundle 8.3: requesting a QR code with the margin %d is deprecated and renders as 75; 9.0 answers a margin above 75 with HTTP 400.', $margin)]
+                        : [];
+                    self::assertSame($expected, $deprecations, sprintf('%s margin %d', $format, $margin));
+                }
+            }
+
+            $deprecations = [];
+            $defaults = new PHPQRCodeController(new PHPQRCodeSpy(), 'Q', 4, 100, 1500);
+            $defaults->getQRCodePNGwDefaultsAction(Request::create('/?text=defaults'));
+            $defaults->getQRCodeSVGwDefaultsAction(Request::create('/?text=defaults'));
+            self::assertSame([], $deprecations, 'default routes');
+        } finally {
+            self::stopCollectingDeprecations();
+        }
+    }
+
+    /**
+     * With the real service, around the bound: no deprecation of the service,
+     * margins above 75 render as the service renders 75, and 74 differs from
+     * 75.
      */
     public function testRealRenderingAroundTheBound(): void
     {
@@ -82,11 +126,7 @@ final class ServiceDeprecationTest extends TestCase
             : $controller->getQRCodeSVGAction(Request::create('/?text=bound'), 'L', 1, $margin))->getContent());
 
         $deprecations = [];
-        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
-
-            return true;
-        }, \E_USER_DEPRECATED);
+        self::collectSilencedDeprecations($deprecations);
 
         try {
             foreach (['png', 'svg'] as $format) {
@@ -98,9 +138,9 @@ final class ServiceDeprecationTest extends TestCase
                 self::assertNotSame($serviceAt75, $render($format, 74), $format.' margin 74');
             }
         } finally {
-            restore_error_handler();
+            self::stopCollectingDeprecations();
         }
 
-        self::assertSame([], $deprecations);
+        self::assertSame([], array_filter($deprecations, static fn (string $message): bool => str_contains($message, PHPQRCodeInterface::class)), 'no deprecation of the service');
     }
 }

@@ -28,8 +28,9 @@ use Symfony\Component\Security\Core\User\InMemoryUser;
  *
  * The "secured" environment additionally enables SecurityBundle (HTTP basic auth,
  * in-memory users) and sets `phpqrcode.access.role`, to cover the access check.
- * The "custom" environment sets non-default `phpqrcode.default` values and
- * imports the routes through the bundle's `routing.yaml`.
+ * The "custom" environment sets non-default `phpqrcode.default` and
+ * `phpqrcode.limits` values and imports the routes through the bundle's
+ * `routing.yaml`.
  */
 class TestKernel extends Kernel
 {
@@ -44,6 +45,11 @@ class TestKernel extends Kernel
     public const CUSTOM_ENV = 'custom';
 
     public const CUSTOM_DEFAULTS = ['level' => 'H', 'size' => 7, 'margin' => 0];
+
+    /**
+     * Non-default `phpqrcode.limits.max_text_length` of the "custom" environment.
+     */
+    public const CUSTOM_MAX_TEXT_LENGTH = 12;
 
     /**
      * `phpqrcode.access.role` without SecurityBundle: the build must fail.
@@ -87,6 +93,7 @@ class TestKernel extends Kernel
         if (self::CUSTOM_ENV === $this->environment) {
             $container->extension('phpqrcode', [
                 'default' => self::CUSTOM_DEFAULTS,
+                'limits' => ['max_text_length' => self::CUSTOM_MAX_TEXT_LENGTH],
             ]);
 
             return;

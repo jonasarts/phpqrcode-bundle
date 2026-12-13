@@ -33,7 +33,7 @@ final class AccessRoleRequiresSecurityPassTest extends TestCase
         $container->setParameter('phpqrcode.access.role', 'ROLE_USER');
 
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageMatches('/security-bundle/');
+        $this->expectExceptionMessage('"phpqrcode.access.role" is set, but Symfony\'s authorization checker is not available. Install and enable symfony/security-bundle (with a firewall covering the /qr routes), or remove "phpqrcode.access.role".');
 
         (new AccessRoleRequiresSecurityPass())->process($container);
     }

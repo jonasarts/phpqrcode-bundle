@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle;
 
 use jonasarts\Bundle\PHPQRCodeBundle\DependencyInjection\Compiler\AccessRoleRequiresSecurityPass;
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -70,19 +71,28 @@ class PHPQRCodeBundle extends AbstractBundle
                             ->max(10)
                             ->defaultValue(4)
                         ->end()
-                        // margin (quiet zone modules) 0 - 100, same bound as the routes
+                        // margin (quiet zone modules) 0 - 100, same bound as the routes;
+                        // above 75 it renders as 75, deprecated since 8.3 (9.0 rejects it)
                         ->integerNode('margin')
                             ->min(0)
                             ->max(100)
                             ->defaultValue(3)
+                            ->validate()
+                                ->ifTrue(static fn (mixed $margin): bool => \is_int($margin) && $margin > PHPQRCodeInterface::MAX_MARGIN)
+                                ->then(static function (int $margin): int {
+                                    @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: setting "phpqrcode.default.margin" to %d is deprecated and renders as %2$d; 9.0 rejects a margin above %2$d.', $margin, PHPQRCodeInterface::MAX_MARGIN), \E_USER_DEPRECATED);
+
+                                    return $margin;
+                                })
+                            ->end()
                         ->end()
                     ->end()
                 ->end()
                 ->arrayNode('limits')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        // hard cap for the ?text= payload (DoS protection); no QR code
-                        // holds more than 2953 bytes (level L, byte mode)
+                        // hard cap for the ?text= payload in bytes (DoS protection); in
+                        // byte mode no QR code holds more than 2953 bytes (level L)
                         ->integerNode('max_text_length')
                             ->min(1)
                             ->max(2953)

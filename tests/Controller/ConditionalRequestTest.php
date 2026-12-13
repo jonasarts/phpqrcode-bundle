@@ -17,6 +17,7 @@ use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use PHPUnit\Framework\TestCase;
+use Stringable;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -25,9 +26,9 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class ConditionalRequestTest extends TestCase
 {
-    private function controller(PHPQRCodeInterface $qr, ?string $accessRole = null): PHPQRCodeController
+    private function controller(PHPQRCodeInterface $qr): PHPQRCodeController
     {
-        return new PHPQRCodeController($qr, 'Q', 4, 3, 1500, $accessRole);
+        return new PHPQRCodeController($qr, 'Q', 4, 3, 1500);
     }
 
     private function etagFor(string $url): string
@@ -101,20 +102,27 @@ final class ConditionalRequestTest extends TestCase
     }
 
     /**
-     * A scalar `text` (only possible in a request built in code, e.g. a
-     * sub-request) is cast as InputBag::getString() did before 8.3: it renders
-     * like its string form instead of being rejected as "not a string".
+     * A scalar or Stringable `text` (only possible in a request built in
+     * code, e.g. a sub-request) is cast as InputBag::getString() did before
+     * 8.3: it renders like its string form instead of being rejected as "not a
+     * string".
      */
     public function testScalarTextIsCastLikeItsStringForm(): void
     {
         $controller = $this->controller(new PHPQRCode());
+        $stringable = new class implements Stringable {
+            public function __toString(): string
+            {
+                return 'stringable';
+            }
+        };
 
-        foreach ([[123, '123'], [1.5, '1.5'], [true, '1']] as [$scalar, $string]) {
+        foreach ([[123, '123'], [1.5, '1.5'], [true, '1'], [$stringable, 'stringable']] as [$scalar, $string]) {
             $fromScalar = $controller->getQRCodePNGwDefaultsAction(Request::create('/', 'GET', ['text' => $scalar]));
             $fromString = $controller->getQRCodePNGwDefaultsAction(Request::create('/', 'GET', ['text' => $string]));
 
-            self::assertSame(200, $fromScalar->getStatusCode(), var_export($scalar, true));
-            self::assertSame(md5((string) $fromString->getContent()), md5((string) $fromScalar->getContent()), var_export($scalar, true));
+            self::assertSame(200, $fromScalar->getStatusCode(), $string);
+            self::assertSame(md5((string) $fromString->getContent()), md5((string) $fromScalar->getContent()), $string);
         }
     }
 }
