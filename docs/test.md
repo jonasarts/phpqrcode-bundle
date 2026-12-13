@@ -1,5 +1,4 @@
-Testing the bundle
-==================
+# Testing the bundle
 
 This bundle ships a real test suite (not just HTTP-200 smoke tests) plus the
 usual static-analysis and code-style tooling. All commands are exposed as
@@ -64,7 +63,7 @@ The suites are defined in `phpunit.dist.xml`. The config is strict:
 (no `ignoreIndirectDeprecations`, which would also hide deprecations of the
 bundle's own API).
 
-### unit — `tests/PHPQRCode/`, `tests/DependencyInjection/`, `tests/Controller/` and the convention sweeps
+### unit — `tests/Unit/` (`PHPQRCode/`, `DependencyInjection/`, `Controller/` and the convention sweeps)
 
 Pure unit tests. No Symfony kernel is booted.
 
@@ -148,16 +147,17 @@ composer test
 vendor/bin/phpunit --testsuite unit
 ```
 
-### integration — `tests/PHPQRCodeControllerTest.php`
+### integration — `tests/Integration/PHPQRCodeControllerTest.php`
 
-Functional tests that boot the minimal `tests/TestKernel.php` (FrameworkBundle
-+ this bundle) and drive the HTTP routes with a `WebTestCase` client. The kernel
-has four environments:
+Functional tests that boot the minimal `tests/Support/TestKernel.php`
+(FrameworkBundle + this bundle) and drive the HTTP routes with a `WebTestCase`
+client. The kernel has five environments:
 
 | Environment | Purpose |
 |---|---|
 | `test` | default config, routes imported from the controller |
-| `custom` | non-default `phpqrcode.default` (H/7/0), routes imported via the bundle's `routing.yaml` |
+| `custom` | non-default `phpqrcode.default` (H/7/0), routes imported via the bundle's `config/routes.php` |
+| `legacy_routing` | default config, routes imported via the deprecated `src/Resources/config/routing.yaml`; must yield the same routes as `config/routes.php` |
 | `secured` | SecurityBundle (HTTP basic, in-memory users) and `phpqrcode.access.role` |
 | `misconfigured` | `access.role` without SecurityBundle — booting must fail |
 
@@ -213,19 +213,24 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs the quality gates (PHPStan on level `max` over
-`src/` and `tests/`, `composer rector-check`, `composer cs-check`, …) on PHP 8.4, and both suites on
-this matrix:
+`src/` and `tests/`, `composer rector-check`, `composer cs-check`, …) on PHP 8.4,
+and the suites on this matrix:
 
-| PHP | highest deps | lowest deps |
-|---|---|---|
-| 8.3 | ✓ | ✓ (Symfony 7.0) |
-| 8.4 | ✓ | excluded |
-| 8.5 | ✓ | excluded |
+| PHP | unit, highest | unit, lowest | integration, highest | integration, lowest |
+|---|---|---|---|---|
+| 8.3 | ✓ | ✓ | ✓ | ✓ (Symfony 7.4) |
+| 8.4 | ✓ | ✓ | ✓ | excluded |
+| 8.5 | ✓ | ✓ | ✓ | excluded |
 
-Symfony 7.0 predates PHP 8.4 and raises deprecations inside `vendor/` there,
+The kernel tests pull in packages whose lowest versions predate PHP 8.4
+(`symfony/cache-contracts`, `symfony/var-dumper`, `symfony/property-access`,
+`symfony/password-hasher`, …) and raise deprecations inside `vendor/` there,
 which the strict PHPUnit config rightly fails on; PHP 8.3 + lowest still covers
-the `^7.0` floor. `masterminds/html5: ^2.7.5` in `require-dev` keeps that run
-deprecation-free (older versions arrive via `symfony/dom-crawler`).
+the `^7.4` floor. `masterminds/html5: ^2.7.5` in `require-dev` keeps that run
+deprecation-free (older versions arrive via `symfony/dom-crawler`). The `bc` job
+compares the public API with the latest release tag
+(`roave/backward-compatibility-check`) and fails on any break, unless
+`CHANGELOG.md` announces the next major (`Next release: X.0.0`).
 
 GitHub Actions are pinned to commit SHAs and the CI tools to exact versions;
 Renovate keeps them current. A green pipeline is the release gate.

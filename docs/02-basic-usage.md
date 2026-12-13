@@ -1,5 +1,4 @@
-Using the bundle
-================
+# Using the bundle
 
 The service class provides methods to generate the different QR Code images.
 
@@ -107,8 +106,7 @@ Eventually, you need to encode the text value:
     echo "<img src='/qr/png?text=".urlencode("test@localhost")."'>\n";
 ```
 
-Exceptions
-----------
+## Exceptions
 
 Every exception the bundle throws itself implements
 `jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException`, so one `catch`

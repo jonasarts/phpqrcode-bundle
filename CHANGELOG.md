@@ -62,6 +62,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GITHUB_TOKEN` from `.git/config`; Composer is pinned to an exact version
   (`composer:2.11.4`, was `composer:v2`). Renovate keeps the exact versions of
   Composer, composer-require-checker and composer-unused in the CI current.
+- Symfony `^7.4 || ^8.0` (was `^7.0 || ^8.0`): Symfony 7.0-7.3 are out of
+  support; 7.4 is the LTS line.
+- The services are configured in `config/services.php` (was
+  `src/Resources/config/services.yaml`), so `symfony/yaml` is no longer
+  required at runtime.
+- The routes are in `config/routes.php`; applications import
+  `@PHPQRCodeBundle/config/routes.php` (see `docs/01-install.md`).
+- Tests: `tests/Unit`, `tests/Integration` and `tests/Support`; the PHPUnit
+  suites select their tests by directory.
+- Every PHP file carries the same file header (kept by PHP-CS-Fixer's
+  `header_comment`).
+- Docs: all headings in ATX (`#`).
+- CI: a backward-compatibility job (`roave/backward-compatibility-check`)
+  compares the public API with the latest release tag. The unit tests run with
+  lowest dependencies on PHP 8.4 and 8.5 too.
 
 ### Deprecated
 
@@ -84,6 +99,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `chillerlan\QRCode\Data\QRCodeDataException`). They are not wrapped in 8.x
   because `QRCodeDataException` is final: no wrapper could extend it, so
   existing `catch` blocks for it would break.
+- `src/Resources/config/routing.yaml`: import
+  `@PHPQRCodeBundle/config/routes.php` instead. The old file forwards to it and
+  registers the same routes; it is removed in 9.0.
 
 ### Fixed
 

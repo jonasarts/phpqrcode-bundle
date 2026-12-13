@@ -1,5 +1,4 @@
-Setting up the bundle
-=====================
+# Setting up the bundle
 
 ## Requirements
 
@@ -26,7 +25,16 @@ need it.
 
 Register the routes:
 
-Add a routing configuration in `config/routes` directory:
+Add a routing configuration in the `config/routes` directory that imports the
+bundle's route file:
+
+```yaml
+#config/routes/phpqrcode.yaml
+phpqrcode:
+    resource: '@PHPQRCodeBundle/config/routes.php'
+```
+
+or import the controller directly:
 
 ```yaml
 #config/routes/phpqrcode.yaml
@@ -35,14 +43,10 @@ phpqrcode:
     type: attribute
 ```
 
-or
-
-```yaml
-#config/routes/phpqrcode.yaml
-phpqrcode:
-    resource: "@PHPQRCodeBundle/src/Resources/config/routing.yaml"
-    prefix:   /
-```
+The former route file `@PHPQRCodeBundle/src/Resources/config/routing.yaml` is
+deprecated since 8.3 and removed in 9.0. It still works: it forwards to
+`config/routes.php` and registers exactly the same routes. Replace the import
+before upgrading to 9.0.
 
 Optional, add a configuration:
 

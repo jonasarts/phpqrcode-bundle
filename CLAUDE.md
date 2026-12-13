@@ -9,9 +9,12 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php`, `ext-gd`, `chillerlan/php-qrcode`
-  and the `symfony/*` components used at runtime, at `^7.0 || ^8.0`.
-  `symfony/yaml` stays in `require` (the bundle imports
-  `Resources/config/services.yaml`).
+  and the `symfony/*` components used at runtime, at `^7.4 || ^8.0`.
+  Services are configured in `config/services.php`, the routes in
+  `config/routes.php` (never YAML/XML for the bundle's own config).
+  `src/Resources/config/routing.yaml` is only a deprecated forwarder for
+  existing application imports (removed in 9.0); `symfony/yaml` is a dev
+  dependency for its test.
 - PHP floor is **8.3** (as in the registry2 template). Keep `php: >=8.3`,
   Rector `withPhpSets(php83: true)` plus `withDowngradeSets(php83: true)`,
   PHPStan `phpVersion.min: 80300` and the PHP 8.3 CI jobs; no 8.4-only syntax
@@ -39,16 +42,19 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 
 ## Conventions
 
-- Test suites: `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`,
-  `tests/Controller`, `tests/FinalityConventionTest.php`,
-  `tests/ExceptionContractTest.php`) and `integration`
-  (`tests/PHPQRCodeControllerTest.php`, boots a test kernel and drives the HTTP
-  routes). `composer test` = unit; `composer test-integration` = integration.
-- `composer-unused.php` ignores `symfony/yaml` and `ext-gd` (real but
-  undetectable runtime deps). Extend it only for genuine false positives.
-- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`. Changelog
-  is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
-  `Unreleased` until tagged.
+- Tests: `tests/Unit`, `tests/Integration` (boots the test kernel and drives
+  the HTTP routes) and `tests/Support` (kernel, spy, deprecation helper); the
+  suites `unit` and `integration` select their directory. `composer test` =
+  unit; `composer test-integration` = integration.
+- `composer-unused.php` ignores `ext-gd` (a real but undetectable runtime dep).
+  Extend it only for genuine false positives.
+- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`; every
+  heading in ATX (`#`). Upgrade guides are `UPGRADE-X.0.md` at the root.
+  Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section
+  is `Unreleased` until tagged; a planned major adds `Next release: X.0.0`.
+- Every PHP file starts with the shared file header, kept by PHP-CS-Fixer's
+  `header_comment`. The tool configs run on PHP 8.3 too: `(new X())->` keeps its
+  parentheses. Rector skips `RenameMethodRector` in `tests/`.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
 - CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
   CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, never
@@ -70,7 +76,7 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   Give a service an interface (and a service alias) before it becomes final, so
   users can still mock it. Never enable Rector's
   `FinalizeClassesWithoutChildrenRector`: it finalizes public API without a
-  deprecation period. The bundle class is exempt. `tests/FinalityConventionTest.php`
+  deprecation period. The bundle class is exempt. `tests/Unit/FinalityConventionTest.php`
   sweeps `src/` and fails on a concrete class that is neither final, `@final`
   nor a listed exception.
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
@@ -97,7 +103,7 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   exception in a minor. HTTP exceptions only in the controller, never in the
   service; configuration errors at container build
   (`Exception\InvalidConfigurationException` in a compiler pass).
-  `tests/ExceptionContractTest.php` sweeps every `throw` in `src/` by tokens
+  `tests/Unit/ExceptionContractTest.php` sweeps every `throw` in `src/` by tokens
   (only `throw new` of an own exception; no rethrow, helper or factory) and the
   `@throws` of the public API; never throw `\Exception`, a bare SPL or a
   framework exception. chillerlan/php-qrcode is an implementation detail, but
@@ -115,9 +121,14 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   ("Since jonasarts/phpqrcode-bundle X.Y: …"; a caller's string is quoted
   bounded and escaped) and throws in the next major;
   the controller never passes such an input.
-- CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
-  lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
-  deprecations on 8.4/8.5, so those lowest combinations are excluded).
+- CI: unit tests on PHP 8.3–8.5 with highest and lowest dependencies;
+  integration tests on 8.3–8.5 with highest and on 8.3 with lowest (their lowest
+  cache-contracts / var-dumper / property-access / password-hasher raise vendor
+  deprecations on 8.4+). The `bc` job (verbatim from registry2) checks backward
+  compatibility against the latest `vX.Y.Z` tag; never silence a finding -
+  restore compatibility or plan the major. `.editorconfig`, `.gitignore`,
+  `renovate.json`, `.claude/settings.json` and `.githooks/pre-commit` are
+  byte-identical to registry2's copies.
 - Public services: the controller is public (fetchable by id); an integration
   test checks it against the real container (`self::$kernel->getContainer()`),
   not `self::getContainer()` (the test container also exposes private
