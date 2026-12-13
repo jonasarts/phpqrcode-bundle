@@ -14,13 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: gd
-          tools: composer:v2, composer-require-checker:4.24.0, composer-unused:0.9.6
+          tools: composer:2.11.4, composer-require-checker:4.24.0, composer-unused:0.9.6
           coverage: none
 
       - name: Validate composer.json
@@ -66,13 +68,15 @@ jobs:
           - { php: '8.5', deps: 'lowest' }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: gd
-          tools: composer:v2
+          tools: composer:2.11.4
           coverage: none
 
       - name: Install dependencies (${{ matrix.deps }})
@@ -102,13 +106,15 @@ jobs:
           - { php: '8.5', deps: 'lowest' }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           extensions: gd
-          tools: composer:v2
+          tools: composer:2.11.4
           coverage: none
 
       - name: Install dependencies (${{ matrix.deps }})

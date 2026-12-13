@@ -51,8 +51,16 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
 - CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
-  CI tools to exact versions; Renovate keeps them current with a 3-day
-  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
+  CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, never
+  `composer:v2`; setup-php installs Composer in every job); Renovate keeps them
+  current (`helpers:pinGitHubActionDigests` for actions, one regex
+  `customManagers` entry per setup-php tool) with a 3-day `minimumReleaseAge`
+  before auto-merge. Never switch back to floating tags.
+- CI: every `actions/checkout` step has `with: { persist-credentials: false }`
+  (`composer update` runs third-party plugin code after the checkout; it must
+  not find the `GITHUB_TOKEN` in `.git/config`).
+- `SECURITY.md` (supported versions, reporting route) is user documentation:
+  shipped in the dist, never `export-ignore`d.
 - Class finality: new classes are `final` unless built for extension (abstract
   bases, documented extension points). DTOs / value objects are
   `final readonly`. An existing non-final public class is never made `final` in

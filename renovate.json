@@ -39,6 +39,59 @@
       ],
       "automerge": true,
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Auto-merge patch/minor updates of the CI tools pinned in setup-php once CI is green.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true,
+      "minimumReleaseAge": "3 days"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep the exact composer version of shivammathur/setup-php (tools: composer:X.Y.Z) current.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "tools:[^\\n]*[\\s,]composer:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "composer",
+      "packageNameTemplate": "composer/composer",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep the exact composer-require-checker version of shivammathur/setup-php (tools: composer-require-checker:X.Y.Z) current.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "tools:[^\\n]*[\\s,]composer-require-checker:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "composer-require-checker",
+      "packageNameTemplate": "maglnet/ComposerRequireChecker",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep the exact composer-unused version of shivammathur/setup-php (tools: composer-unused:X.Y.Z) current.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "tools:[^\\n]*[\\s,]composer-unused:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "composer-unused",
+      "packageNameTemplate": "composer-unused/composer-unused",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }

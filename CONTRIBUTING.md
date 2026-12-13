@@ -82,6 +82,9 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   that is neither final, `@final` nor a listed exception.
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
   `.gitattributes export-ignore`. `composer.lock` is git-ignored.
+- **Security policy**: `SECURITY.md` (supported versions, how to report a
+  vulnerability) is user documentation and ships in the dist (not
+  `export-ignore`d).
 
 ## CI gates
 
@@ -97,9 +100,15 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   rightly fails on (both suites load Symfony, so 8.4/8.5 + lowest are excluded)
 
 The `gd` extension is enabled in CI. GitHub Actions are pinned to commit SHAs
-(version in a trailing comment) and the CI tools to exact versions; Renovate
-(`helpers:pinGitHubActionDigests`) keeps the pins current and waits 3 days
-(`minimumReleaseAge`) before it auto-merges an update.
+(version in a trailing comment) and the CI tools to exact versions, Composer
+included (`tools: composer:X.Y.Z`, not `composer:v2`: setup-php installs
+Composer in every job). Renovate keeps the pins current —
+`helpers:pinGitHubActionDigests` for the actions, one regex `customManagers`
+entry per setup-php tool (`composer`, `composer-require-checker`,
+`composer-unused`) — and waits 3 days (`minimumReleaseAge`) before it
+auto-merges an update. Every `actions/checkout` step sets
+`persist-credentials: false`: `composer update` runs third-party plugin code
+after the checkout, which must not find the `GITHUB_TOKEN` in `.git/config`.
 
 `composer-unused.php` ignores `symfony/yaml` (loader-imported `services.yaml`)
 and `ext-gd` (used transitively by `chillerlan/php-qrcode`) — both are real

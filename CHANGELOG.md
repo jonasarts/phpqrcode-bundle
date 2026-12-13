@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `src/` (only `throw new` of an own exception is allowed).
 - `PHPQRCodeInterface::MAX_SIZE` (50) and `PHPQRCodeInterface::MAX_MARGIN`
   (75), the largest size and margin the service renders.
+- `SECURITY.md`: the supported versions and how to report a vulnerability
+  (privately, by e-mail). It ships in the dist.
 
 ### Changed
 
@@ -55,6 +57,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the largest PNG), a rate-limit example and how to register only the
   default routes, and warn against secrets and personal data in `?text=`
   (access logs, browser history).
+- CI: every `actions/checkout` step sets `persist-credentials: false`, so the
+  third-party plugin code that `composer update` runs cannot read the
+  `GITHUB_TOKEN` from `.git/config`; Composer is pinned to an exact version
+  (`composer:2.11.4`, was `composer:v2`). Renovate keeps the exact versions of
+  Composer, composer-require-checker and composer-unused in the CI current.
 
 ### Deprecated
 
