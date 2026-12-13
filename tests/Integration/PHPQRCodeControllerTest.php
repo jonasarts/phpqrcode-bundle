@@ -206,7 +206,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
     }
 
     /**
-     * Deprecated since 8.4: applications that still import
+     * Deprecated since 8.3: applications that still import
      * src/Resources/config/routing.yaml get exactly the routes of
      * config/routes.php (same names, paths, requirements, methods, defaults).
      */

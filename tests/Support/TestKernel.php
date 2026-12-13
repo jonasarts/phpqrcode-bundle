@@ -148,7 +148,7 @@ class TestKernel extends Kernel
         }
 
         if (self::LEGACY_ROUTING_ENV === $this->environment) {
-            // deprecated since 8.4: existing applications import this file
+            // deprecated since 8.3: existing applications import this file
             $routes->import('@PHPQRCodeBundle/src/Resources/config/routing.yaml');
 
             return;

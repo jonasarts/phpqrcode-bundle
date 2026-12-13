@@ -1,4 +1,4 @@
-# Deprecated since 8.4, removed in 9.0: import "@PHPQRCodeBundle/config/routes.php"
+# Deprecated since 8.3, removed in 9.0: import "@PHPQRCodeBundle/config/routes.php"
 # instead (see docs/01-install.md). This file only forwards to it, so existing
 # imports keep registering exactly the same routes.
 phpqrcode:
