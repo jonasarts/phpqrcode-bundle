@@ -52,6 +52,44 @@ jobs:
       - name: Security audit
         run: composer audit
 
+  bc:
+    name: "Backward compatibility (PHP 8.4)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # the whole history with tags: the check compares HEAD with the latest release tag
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:2.11.4, backward-compatibility-check:8.27.0
+          coverage: none
+
+      # Compares the public API of HEAD with the latest vX.Y.Z tag; any break fails
+      # the job. A planned major announces itself in CHANGELOG.md with the line
+      # "Next release: X.0.0" under [Unreleased]: when X is above the major of the
+      # latest tag, breaks are the point of the release and the check is skipped
+      # (UPGRADE-X.0.md documents them instead).
+      - name: Backward compatibility against the latest release
+        run: |
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$latest" ]; then
+            echo "No release tag yet - nothing to compare with."
+            exit 0
+          fi
+          next=$(sed -n '/^## \[Unreleased\]/,/^## \[/s/^Next release: \([0-9][0-9]*\)\.0\.0.*/\1/p' CHANGELOG.md | head -n 1)
+          current=${latest#v}
+          current=${current%%.*}
+          if [ -n "$next" ] && [ "$next" -gt "$current" ]; then
+            echo "CHANGELOG.md announces ${next}.0.0 (latest release ${latest}): BC breaks are expected, check skipped."
+            exit 0
+          fi
+          roave-backward-compatibility-check --from="$latest" --install-development-dependencies --format=github-actions
+
   tests:
     name: "Unit tests (PHP ${{ matrix.php }}, ${{ matrix.deps }} deps)"
     runs-on: ubuntu-latest
@@ -60,12 +98,8 @@ jobs:
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
-        # The unit tests load Symfony; lowest deps (Symfony 7.0) predate PHP 8.4
-        # and raise deprecations inside vendor/, which phpunit.dist.xml (rightly)
-        # fails on. PHP 8.3 + lowest still covers the ^7.0 floor.
-        exclude:
-          - { php: '8.4', deps: 'lowest' }
-          - { php: '8.5', deps: 'lowest' }
+        # No exclusions: with the Symfony 7.4 floor the lowest dependencies of the
+        # unit suite are deprecation-free on PHP 8.4 and 8.5 too.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -98,9 +132,11 @@ jobs:
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
-        # Lowest deps (Symfony 7.0) predate PHP 8.4 and raise deprecations inside
-        # vendor/, which phpunit.dist.xml (rightly) fails on. PHP 8.3 + lowest
-        # still proves the bundle works with ^7.0.
+        # The kernel tests pull in packages whose lowest versions predate PHP 8.4
+        # (symfony/cache-contracts, symfony/var-dumper, symfony/property-access,
+        # symfony/password-hasher, ...) and raise deprecations inside vendor/,
+        # which phpunit.dist.xml (rightly) fails on. PHP 8.3 + lowest still proves
+        # the bundle works with the ^7.4 floor.
         exclude:
           - { php: '8.4', deps: 'lowest' }
           - { php: '8.5', deps: 'lowest' }

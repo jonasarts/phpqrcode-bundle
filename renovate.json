@@ -92,6 +92,19 @@
       "depNameTemplate": "composer-unused",
       "packageNameTemplate": "composer-unused/composer-unused",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep the exact roave/backward-compatibility-check version of shivammathur/setup-php (tools: backward-compatibility-check:X.Y.Z) current.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "tools:[^\\n]*[\\s,]backward-compatibility-check:(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "backward-compatibility-check",
+      "packageNameTemplate": "Roave/BackwardCompatibilityCheck",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }
