@@ -97,11 +97,15 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   `QRCodeDataException` is final, so a wrapper would break existing `catch`
   blocks); document them with `@throws`; 9.0 wraps them with `$previous`. PHPStan
   checks `@throws` (`missingCheckedExceptionInThrows`, `tooWideThrowType`) for
-  `PHPQRCodeException` and `chillerlan\QRCode\QRCodeException`; tests are
-  exempt by one scoped `ignoreErrors` entry. No silent fallback: an input the
-  service normalizes (unknown level, size/margin/colors out of range) raises a
-  silenced `E_USER_DEPRECATED` ("Since jonasarts/phpqrcode-bundle X.Y: …"; a
-  caller's string is quoted bounded and escaped) and throws in the next major;
+  `PHPQRCodeException` and `chillerlan\QRCode\QRCodeException`; fix a finding
+  by documenting the exception. Only a checked exception that cannot occur by
+  construction gets a scoped `ignoreErrors` entry (identifier
+  `missingType.checkedException`, message, path) with the reason as a comment;
+  tests are exempt as a whole (`path: tests/*`). drift-lint checks both flags.
+  No silent fallback: an input the service normalizes (unknown level,
+  size/margin/colors out of range) raises a silenced `E_USER_DEPRECATED`
+  ("Since jonasarts/phpqrcode-bundle X.Y: …"; a caller's string is quoted
+  bounded and escaped) and throws in the next major;
   the controller never passes such an input.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
