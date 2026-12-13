@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Unit;
 
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
@@ -40,7 +40,7 @@ use Throwable;
  */
 final class ExceptionContractTest extends TestCase
 {
-    private const string SRC = __DIR__.'/../src';
+    private const string SRC = __DIR__.'/../../src';
 
     /** Each own exception and the exact class it extends (thrown before 8.3, or the SPL class). */
     private const array PARENTS = [

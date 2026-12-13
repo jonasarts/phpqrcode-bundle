@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Support;
 
 use PHPUnit\Framework\Assert;
 

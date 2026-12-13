@@ -11,10 +11,12 @@ indent_size = 4
 [*.md]
 trim_trailing_whitespace = false
 
-[*.{yml,yaml}]
-indent_size = 4
+# GitHub Actions, Renovate and the Claude settings use 2 spaces;
+# composer.json keeps 4 (composer normalize owns its format).
+[*.{yml,yaml,json}]
+indent_size = 2
 
-[*.json]
+[composer.json]
 indent_size = 4
 
 [Makefile]

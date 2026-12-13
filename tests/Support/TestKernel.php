@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Support;
 
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
 use Override;
@@ -30,7 +30,8 @@ use Symfony\Component\Security\Core\User\InMemoryUser;
  * in-memory users) and sets `phpqrcode.access.role`, to cover the access check.
  * The "custom" environment sets non-default `phpqrcode.default` and
  * `phpqrcode.limits` values and imports the routes through the bundle's
- * `routing.yaml`.
+ * documented `config/routes.php`; the "legacy_routing" environment imports them
+ * through the deprecated `src/Resources/config/routing.yaml`.
  */
 class TestKernel extends Kernel
 {
@@ -40,9 +41,15 @@ class TestKernel extends Kernel
 
     /**
      * Non-default `phpqrcode.default` values, routes imported via the bundle's
-     * documented `routing.yaml`.
+     * documented `config/routes.php`.
      */
     public const CUSTOM_ENV = 'custom';
+
+    /**
+     * Default configuration, routes imported via the deprecated
+     * `src/Resources/config/routing.yaml` (forwards to `config/routes.php`).
+     */
+    public const LEGACY_ROUTING_ENV = 'legacy_routing';
 
     public const CUSTOM_DEFAULTS = ['level' => 'H', 'size' => 7, 'margin' => 0];
 
@@ -135,6 +142,13 @@ class TestKernel extends Kernel
     {
         if (self::CUSTOM_ENV === $this->environment) {
             // the way docs/01-install.md tells applications to register the routes
+            $routes->import('@PHPQRCodeBundle/config/routes.php');
+
+            return;
+        }
+
+        if (self::LEGACY_ROUTING_ENV === $this->environment) {
+            // deprecated since 8.4: existing applications import this file
             $routes->import('@PHPQRCodeBundle/src/Resources/config/routing.yaml');
 
             return;
@@ -175,7 +189,7 @@ class TestKernel extends Kernel
      */
     private function tempDir(): string
     {
-        $root = \dirname(__DIR__);
+        $root = \dirname(__DIR__, 2);
         $installed = $root.'/vendor/composer/installed.json';
         $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
 

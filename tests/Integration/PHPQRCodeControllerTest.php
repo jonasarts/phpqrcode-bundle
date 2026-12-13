@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Integration;
 
 use chillerlan\QRCode\Data\QRCodeDataException;
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
@@ -19,12 +19,14 @@ use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\Support\TestKernel;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException as SymfonyBadRequestHttpException;
+use Symfony\Component\Routing\RouterInterface;
 
 final class PHPQRCodeControllerTest extends WebTestCase
 {
@@ -183,7 +185,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
     /**
      * The configured `phpqrcode.default` values must reach the default routes
-     * (routes registered through the bundle's routing.yaml).
+     * (routes registered through the bundle's config/routes.php).
      */
     public function testDefaultRoutesUseConfiguredDefaults(): void
     {
@@ -195,12 +197,52 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame($service->generateSVG('Configured', $level, $size, $margin)->getContent(), $this->fetchOk($client, '/qr/svg?text=Configured'));
     }
 
-    public function testParameterizedRoutesWorkViaRoutingYaml(): void
+    public function testParameterizedRoutesWorkViaRoutesPhp(): void
     {
         $client = self::createClient(['environment' => TestKernel::CUSTOM_ENV]);
         $client->request('GET', '/qr/png/Q/4/3?text=Test');
 
         self::assertSame(200, $client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * Deprecated since 8.4: applications that still import
+     * src/Resources/config/routing.yaml get exactly the routes of
+     * config/routes.php (same names, paths, requirements, methods, defaults).
+     */
+    public function testLegacyRoutingYamlRegistersTheSameRoutes(): void
+    {
+        self::bootKernel(['environment' => TestKernel::CUSTOM_ENV]);
+        $documented = $this->describeRoutes();
+        self::ensureKernelShutdown();
+
+        self::bootKernel(['environment' => TestKernel::LEGACY_ROUTING_ENV]);
+        $legacy = $this->describeRoutes();
+
+        self::assertNotSame([], $documented);
+        self::assertSame($documented, $legacy);
+    }
+
+    /**
+     * @return array<string, array{path: string, methods: array<int|string, string>, requirements: array<int|string, mixed>, defaults: array<int|string, mixed>}>
+     */
+    private function describeRoutes(): array
+    {
+        $router = self::getContainer()->get('router');
+        self::assertInstanceOf(RouterInterface::class, $router);
+
+        $routes = [];
+        foreach ($router->getRouteCollection()->all() as $name => $route) {
+            $routes[$name] = [
+                'path' => $route->getPath(),
+                'methods' => $route->getMethods(),
+                'requirements' => $route->getRequirements(),
+                'defaults' => $route->getDefaults(),
+            ];
+        }
+        ksort($routes);
+
+        return $routes;
     }
 
     /**

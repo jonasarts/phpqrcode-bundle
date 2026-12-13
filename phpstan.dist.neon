@@ -26,7 +26,7 @@ parameters:
         # hence reportUnmatched: false.
         -
             identifier: method.unused
-            path: tests/TestKernel.php
+            path: tests/Support/TestKernel.php
             reportUnmatched: false
     bootstrapFiles:
         - vendor/autoload.php

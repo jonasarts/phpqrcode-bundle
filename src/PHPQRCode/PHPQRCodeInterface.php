@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -33,7 +33,7 @@ final class FinalityConventionTest extends TestCase
 
     public function testEveryConcreteClassIsFinalMarkedFinalOrAnException(): void
     {
-        $src = __DIR__.'/../src';
+        $src = __DIR__.'/../../src';
         $checked = 0;
 
         /** @var SplFileInfo $file */

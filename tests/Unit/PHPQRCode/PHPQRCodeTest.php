@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\PHPQRCode;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Unit\PHPQRCode;
 
 use chillerlan\QRCode\Data\QRCodeDataException;
 use chillerlan\QRCode\Output\QRGdImagePNG;
@@ -20,7 +20,7 @@ use GdImage;
 use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
-use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\Support\CollectsSilencedDeprecations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;

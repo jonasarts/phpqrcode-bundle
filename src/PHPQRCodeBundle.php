@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -131,6 +131,6 @@ class PHPQRCodeBundle extends AbstractBundle
         $builder->setParameter('phpqrcode.limits.max_text_length', $config['limits']['max_text_length']);
         $builder->setParameter('phpqrcode.access.role', $config['access']['role']);
 
-        $container->import(__DIR__.'/Resources/config/services.yaml');
+        $container->import($this->getPath().'/config/services.php');
     }
 }

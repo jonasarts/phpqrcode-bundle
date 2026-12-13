@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,12 +11,13 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Controller;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Unit\Controller;
 
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
-use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\Support\CollectsSilencedDeprecations;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\Support\PHPQRCodeSpy;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 

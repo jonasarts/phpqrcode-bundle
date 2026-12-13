@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the PHP QR Code bundle package.
+ * This file is part of the jonasarts/phpqrcode-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,13 +11,13 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\DependencyInjection;
+namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\Unit\DependencyInjection;
 
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
-use jonasarts\Bundle\PHPQRCodeBundle\Tests\CollectsSilencedDeprecations;
+use jonasarts\Bundle\PHPQRCodeBundle\Tests\Support\CollectsSilencedDeprecations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -204,10 +204,13 @@ final class BundleExtensionTest extends TestCase
     {
         $path = (new PHPQRCodeBundle())->getPath();
 
-        self::assertSame(\dirname(__DIR__, 2), $path);
-        // routing.yaml imports "@PHPQRCodeBundle/src/Controller/", which only
-        // resolves when the bundle path is the package root (not src/).
+        self::assertSame(\dirname(__DIR__, 3), $path);
+        // "@PHPQRCodeBundle/src/Controller/", "@PHPQRCodeBundle/config/routes.php"
+        // and the deprecated "@PHPQRCodeBundle/src/Resources/config/routing.yaml"
+        // only resolve when the bundle path is the package root (not src/).
         self::assertDirectoryExists($path.'/src/Controller');
+        self::assertFileExists($path.'/config/routes.php');
+        self::assertFileExists($path.'/config/services.php');
         self::assertFileExists($path.'/src/Resources/config/routing.yaml');
     }
 }
