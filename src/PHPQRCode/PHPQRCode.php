@@ -13,14 +13,16 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode;
 
+use chillerlan\QRCode\Data\QRCodeDataException;
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QRCodeException;
 use chillerlan\QRCode\QROptions;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\Output\QRMarkupSVGWithBackground;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
-use UnexpectedValueException;
 
 /**
  * PHP QR Code service.
@@ -33,6 +35,18 @@ use UnexpectedValueException;
  */
 class PHPQRCode implements PHPQRCodeInterface
 {
+    /**
+     * Largest module size in pixels; a larger one is clamped (deprecated since
+     * 8.3, 9.0 throws). The renderer (chillerlan/php-qrcode) has the same bound.
+     */
+    private const int MAX_SIZE = 50;
+
+    /**
+     * Largest quiet zone in modules; a larger one is clamped (deprecated since
+     * 8.3, 9.0 throws). The renderer (chillerlan/php-qrcode) has the same bound.
+     */
+    private const int MAX_MARGIN = 75;
+
     /**
      * Module types that represent a "dark" (foreground) pixel.
      */
@@ -67,6 +81,13 @@ class PHPQRCode implements PHPQRCodeInterface
         QRMatrix::M_FINDER_DOT_LIGHT,
     ];
 
+    /**
+     * @throws QRCodeDataException      $text does not fit the error correction level
+     * @throws QRCodeException          any other failure of chillerlan/php-qrcode
+     * @throws UnexpectedValueException chillerlan/php-qrcode did not return the image bytes
+     *
+     * @see PHPQRCodeInterface::generatePNG() for the parameters and the error contract
+     */
     public function generatePNG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
     {
         $options = $this->buildOptions(QRGdImagePNG::class, $level, $size, $margin, $back_color, $fore_color, false);
@@ -77,6 +98,13 @@ class PHPQRCode implements PHPQRCodeInterface
         return $this->toResponse($this->render($options, $text), 'image/png', 'qrcode.png');
     }
 
+    /**
+     * @throws QRCodeDataException      $text does not fit the error correction level
+     * @throws QRCodeException          any other failure of chillerlan/php-qrcode
+     * @throws UnexpectedValueException chillerlan/php-qrcode did not return the image bytes
+     *
+     * @see PHPQRCodeInterface::generateSVG() for the parameters and the error contract
+     */
     public function generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
     {
         $options = $this->buildOptions(QRMarkupSVGWithBackground::class, $level, $size, $margin, $back_color, $fore_color, true);
@@ -104,21 +132,44 @@ class PHPQRCode implements PHPQRCodeInterface
             'outputInterface' => $outputInterface,
             'outputBase64' => false, // return raw bytes, not a data URI
             'eccLevel' => $this->normalizeLevel($level), // v6 accepts L/M/Q/H directly
-            'scale' => $size,
+            'scale' => $this->clamp('size', $size, 1, self::MAX_SIZE),
             'addQuietzone' => $margin > 0,
-            'quietzoneSize' => max(0, $margin),
+            'quietzoneSize' => $this->clamp('margin', $margin, 0, self::MAX_MARGIN),
             'moduleValues' => $this->moduleValues($back_color, $fore_color, $markup),
         ];
     }
 
     /**
-     * Normalize the ECC level to one of L/M/Q/H (defaults to L).
+     * Normalize the ECC level to one of L/M/Q/H (case insensitive). Another
+     * value falls back to L, deprecated since 8.3: it silently changes the error
+     * correction, so 9.0 rejects it.
      */
     private function normalizeLevel(string $level): string
     {
-        $level = strtoupper($level);
+        $normalized = strtoupper($level);
 
-        return \in_array($level, ['L', 'M', 'Q', 'H'], true) ? $level : 'L';
+        if (\in_array($normalized, ['L', 'M', 'Q', 'H'], true)) {
+            return $normalized;
+        }
+
+        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the error correction level "%s" to %s is deprecated and falls back to "L"; it will throw an InvalidArgumentException in 9.0. Pass L, M, Q or H.', $level, PHPQRCodeInterface::class), \E_USER_DEPRECATED);
+
+        return 'L';
+    }
+
+    /**
+     * Clamp $value to $min-$max. A value outside is deprecated since 8.3: the
+     * image silently differs from the one asked for, so 9.0 rejects it.
+     */
+    private function clamp(string $parameter, int $value, int $min, int $max): int
+    {
+        if ($value >= $min && $value <= $max) {
+            return $value;
+        }
+
+        @trigger_error(sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is clamped to %d-%d; it will throw an InvalidArgumentException in 9.0.', $parameter, $value, PHPQRCodeInterface::class, $min, $max), \E_USER_DEPRECATED);
+
+        return max($min, min($value, $max));
     }
 
     /**
@@ -172,6 +223,9 @@ class PHPQRCode implements PHPQRCodeInterface
      * mixed, so anything else is a programming error here.
      *
      * @param array<string, mixed> $options
+     *
+     * @throws QRCodeException          the renderer fails (e.g. $text does not fit the level)
+     * @throws UnexpectedValueException the renderer did not return the image bytes
      */
     private function render(array $options, string $text): string
     {

@@ -13,9 +13,11 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\PHPQRCode;
 
+use chillerlan\QRCode\Data\QRCodeDataException;
 use chillerlan\QRCode\QRCode;
 use GdImage;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
+use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use SimpleXMLElement;
@@ -224,12 +226,121 @@ final class PHPQRCodeTest extends TestCase
         self::assertSame($upper, $lower);
     }
 
-    public function testInvalidEccLevelFallsBackToL(): void
+    /**
+     * Swept over valid and invalid levels on both formats: L/M/Q/H in any case
+     * render without a deprecation; anything else renders as level L and
+     * triggers exactly one deprecation (9.0 throws instead). The deprecation is
+     * silenced (`@trigger_error`), so PHPUnit does not see it; a local error
+     * handler collects it.
+     */
+    public function testUnknownEccLevelIsDeprecatedAndFallsBackToL(): void
     {
-        $explicitL = (string) $this->service->generatePNG('fallback', 'L', 4, 2)->getContent();
-        $invalid = (string) $this->service->generatePNG('fallback', 'Z', 4, 2)->getContent();
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
 
-        self::assertSame($explicitL, $invalid);
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            foreach (['generatePNG', 'generateSVG'] as $method) {
+                $explicitL = md5((string) $this->service->{$method}('fallback', 'L', 4, 2)->getContent());
+
+                foreach (['L', 'M', 'Q', 'H', 'l', 'm', 'q', 'h'] as $level) {
+                    $deprecations = [];
+                    $this->service->{$method}('fallback', $level, 4, 2);
+                    self::assertSame([], $deprecations, $method.' level '.$level);
+                }
+
+                foreach (['Z', '', ' Q', 'LL', 'low', '1'] as $level) {
+                    $deprecations = [];
+                    $body = md5((string) $this->service->{$method}('fallback', $level, 4, 2)->getContent());
+                    self::assertSame($explicitL, $body, $method.' level "'.$level.'" renders as L');
+                    self::assertCount(1, $deprecations, $method.' level "'.$level.'"');
+                    self::assertStringContainsString(\sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the error correction level "%s" to %s is deprecated', $level, PHPQRCodeInterface::class), implode("\n", $deprecations));
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * The service rejects only text beyond the QR capacity of the level; the
+     * chillerlan exception passes through unchanged in 8.x (documented on
+     * PHPQRCodeInterface). Swept over both formats at the capacity limit of
+     * level H (1273 bytes) and L (2953 bytes, the absolute maximum).
+     */
+    public function testTextBeyondTheCapacityThrowsChillerlansDataException(): void
+    {
+        foreach (['generatePNG', 'generateSVG'] as $method) {
+            foreach (['H' => 1273, 'L' => 2953] as $level => $capacity) {
+                $this->service->{$method}(str_repeat('a', $capacity), $level, 1, 0);
+
+                try {
+                    $this->service->{$method}(str_repeat('a', $capacity + 1), $level, 1, 0);
+                    self::fail(\sprintf('%s accepted %d bytes at level %s', $method, $capacity + 1, $level));
+                } catch (QRCodeDataException $qrCodeDataException) {
+                    self::assertSame(QRCodeDataException::class, $qrCodeDataException::class);
+                }
+            }
+        }
+    }
+
+    /**
+     * Documented on PHPQRCodeInterface: $size is 1-50 and $margin 0-75. Swept
+     * over values below, at and above each bound on both formats: a value
+     * inside renders without a deprecation; a value outside renders as the
+     * nearest bound and triggers exactly one deprecation (9.0 throws). The
+     * values just inside the bounds must differ from the bound, so the range is
+     * not narrower than documented.
+     */
+    public function testSizeAndMarginOutOfRangeAreDeprecatedAndClamped(): void
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            foreach (['generatePNG', 'generateSVG'] as $method) {
+                // compared by hash, so a failure does not dump image bytes
+                $render = fn (int $size, int $margin): string => md5((string) $this->service->{$method}('clamp', 'L', $size, $margin)->getContent());
+
+                $cases = [
+                    'size' => [[1, 2, 49, 50], [0, -1, 51, 1000, \PHP_INT_MIN, \PHP_INT_MAX], 1, 50, static fn (int $v): array => [$v, 0]],
+                    'margin' => [[0, 1, 74, 75], [-1, -100, 76, 1000, \PHP_INT_MIN, \PHP_INT_MAX], 0, 75, static fn (int $v): array => [1, $v]],
+                ];
+
+                foreach ($cases as $parameter => [$inside, $outside, $min, $max, $args]) {
+                    $deprecations = [];
+                    $atMin = $render(...$args($min));
+                    $atMax = $render(...$args($max));
+                    foreach ($inside as $value) {
+                        $render(...$args($value));
+                    }
+
+                    self::assertSame([], $deprecations, $method.' '.$parameter.' inside the range');
+
+                    foreach ($outside as $value) {
+                        $deprecations = [];
+                        self::assertSame($value < $min ? $atMin : $atMax, $render(...$args($value)), $method.' '.$parameter.' '.$value);
+                        self::assertCount(1, $deprecations, $method.' '.$parameter.' '.$value);
+                        self::assertStringContainsString(\sprintf('Since jonasarts/phpqrcode-bundle 8.3: passing the %s %d to %s is deprecated and is clamped to %d-%d', $parameter, $value, PHPQRCodeInterface::class, $min, $max), implode("\n", $deprecations));
+                    }
+
+                    // the SVG is scale-free (viewBox): every size renders alike
+                    if ('margin' === $parameter || 'generatePNG' === $method) {
+                        self::assertNotSame($atMax, $render(...$args($max - 1)), $method.' '.$parameter.' '.($max - 1));
+                        self::assertNotSame($atMin, $render(...$args($min + 1)), $method.' '.$parameter.' '.($min + 1));
+                    }
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

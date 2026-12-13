@@ -64,7 +64,7 @@ The suites are defined in `phpunit.dist.xml`. The config is strict:
 (no `ignoreIndirectDeprecations`, which would also hide deprecations of the
 bundle's own API).
 
-### unit — `tests/PHPQRCode/`, `tests/DependencyInjection/` and `tests/Controller/`
+### unit — `tests/PHPQRCode/`, `tests/DependencyInjection/`, `tests/Controller/` and the convention sweeps
 
 Pure unit tests. No Symfony kernel is booted.
 
@@ -81,7 +81,14 @@ rewrite and the colour fix work:
   wired independently (no coincidental default), and the defaults still render
   black-on-white.
 - **ECC level:** `L`/`M`/`Q`/`H` produce pairwise different output, the `level` argument
-  is case-insensitive, and an invalid level falls back to `L`.
+  is case-insensitive; swept over invalid levels, each renders as `L` and
+  triggers exactly one deprecation (valid ones none).
+- **Input contract:** swept over values below, at and above the bounds, `size`
+  1–50 and `margin` 0–75 render without a deprecation; a value outside renders
+  as the nearest bound and triggers exactly one deprecation. Text beyond the
+  capacity of `H` (1273 bytes) and `L` (2953 bytes) throws chillerlan's
+  `QRCodeDataException` (exact class) on both formats; at the capacity it
+  renders.
 - **Edge cases:** `margin = 0` still produces a decodable code; the ETag is
   deterministic for equal input and differs for different input.
 - **SVG background:** one `<rect>` covering the viewBox below the modules, no
@@ -89,6 +96,18 @@ rewrite and the colour fix work:
 
 `FinalityConventionTest` sweeps `src/`: every concrete class is `final`,
 marked `@final`, or a listed exception (only the bundle class).
+
+`ExceptionContractTest` sweeps `src/`: every `throw new` throws one of the
+bundle's own exceptions (base interface `PHPQRCodeException`); each of them is
+final and extends the SPL or Symfony exception of the same name; and the
+public API (`PHPQRCodeInterface`, `PHPQRCode`, the route actions) has `@throws`
+naming existing classes. PHPStan checks that every method documents the
+checked exceptions it throws (see `phpstan.dist.neon`).
+
+`Controller/ServiceDeprecationTest` sweeps every margin (0–100) and size
+(1–10) the routes accept, and configured default margins around 75: the
+controller never triggers the service's out-of-range deprecation, and a margin
+above 75 renders the same image as 75.
 
 `FinalAnnotationTest` proves the `@final` deprecation: Symfony's
 `DebugClassLoader` reports a subclass of `PHPQRCode` or `PHPQRCodeController`
@@ -143,12 +162,15 @@ Covered:
   with a foreign ETag → `200`.
 - Input hardening: invalid `level` → `404` (route requirement); size `0`/`11`
   and margin `101` → `400`, size `1`/`10` and margin `0`/`100` → `200` (PNG and
-  SVG); `?text=` missing, empty or whitespace-only → `400`; 1500 bytes render,
-  1501 → `400`; text exceeding the QR capacity of the level (e.g. 1400 bytes at
-  `H`) → `400`.
+  SVG); `?text=` missing, empty or whitespace-only → `400`; an array in
+  `?text=` → `400`; 1500 bytes render, 1501 → `400`; text exceeding the QR
+  capacity of the level (e.g. 1400 bytes at `H`) → `400`, with chillerlan's
+  `QRCodeDataException` as the previous exception. Every `400` is the bundle's
+  own `Exception\BadRequestHttpException` (exact class, caught as Symfony's
+  `BadRequestHttpException`) with the expected message.
 - Access role (`secured`): anonymous → `401` and user without the role → `403`
   on all four routes, user with the role → `200` with `Cache-Control: private`.
-- `misconfigured`: booting throws an `InvalidConfigurationException`.
+- `misconfigured`: booting throws the bundle's `Exception\InvalidConfigurationException`.
 - The controller is public in the real container
   (`self::$kernel->getContainer()`, not the test container).
 

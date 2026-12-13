@@ -13,14 +13,16 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests;
 
+use chillerlan\QRCode\Data\QRCodeDataException;
 use jonasarts\Bundle\PHPQRCodeBundle\Controller\PHPQRCodeController;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCode;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException as SymfonyBadRequestHttpException;
 
 final class PHPQRCodeControllerTest extends WebTestCase
 {
@@ -73,17 +75,23 @@ final class PHPQRCodeControllerTest extends WebTestCase
 
     /**
      * GET the URL again with exception catching disabled and return the
-     * BadRequestHttpException message, so a 400 test can tell *which* check
-     * rejected the request (e.g. length limit vs. QR capacity).
+     * exception, so a 400 test can tell *which* check rejected the request
+     * (e.g. length limit vs. QR capacity) from its message. It is caught as
+     * Symfony's BadRequestHttpException, as before 8.3 (BC), and must be the
+     * bundle's own subclass.
      */
-    private function badRequestMessage(KernelBrowser $client, string $url): string
+    private function badRequest(KernelBrowser $client, string $url): BadRequestHttpException
     {
         $client->catchExceptions(false);
 
         try {
             $client->request('GET', $url);
-        } catch (BadRequestHttpException $badRequestHttpException) {
-            return $badRequestHttpException->getMessage();
+        } catch (SymfonyBadRequestHttpException $symfonyBadRequestHttpException) {
+            self::assertSame(BadRequestHttpException::class, $symfonyBadRequestHttpException::class);
+            self::assertInstanceOf(BadRequestHttpException::class, $symfonyBadRequestHttpException);
+            self::assertSame(400, $symfonyBadRequestHttpException->getStatusCode());
+
+            return $symfonyBadRequestHttpException;
         } finally {
             $client->catchExceptions(true);
         }
@@ -213,7 +221,7 @@ final class PHPQRCodeControllerTest extends WebTestCase
         self::assertSame($expectedStatus, $client->getResponse()->getStatusCode());
 
         if (null !== $rejectedParameter) {
-            self::assertStringContainsString('Parameter '.$rejectedParameter, $this->badRequestMessage($client, $url));
+            self::assertStringContainsString('Parameter '.$rejectedParameter, $this->badRequest($client, $url)->getMessage());
         }
     }
 
@@ -258,7 +266,32 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('is required and must not be empty', $this->badRequestMessage($client, $url));
+        self::assertStringContainsString('is required and must not be empty', $this->badRequest($client, $url)->getMessage());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function nonStringTextUrls(): iterable
+    {
+        yield 'png, list' => ['/qr/png?text[]=a'];
+        yield 'svg, map' => ['/qr/svg?text[a]=b'];
+        yield 'parameterized png, nested' => ['/qr/png/Q/4/3?text[a][b]=c'];
+        yield 'parameterized svg, empty list' => ['/qr/svg/Q/4/3?text[]='];
+    }
+
+    /**
+     * An array in ?text= is a client error of the bundle's own type, not
+     * Symfony's BadRequestException from InputBag::getString().
+     */
+    #[DataProvider('nonStringTextUrls')]
+    public function testNonStringTextReturns400(string $url): void
+    {
+        $client = $this->browser();
+        $client->request('GET', $url);
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
+        self::assertSame('Parameter "text" must be a string.', $this->badRequest($client, $url)->getMessage());
     }
 
     /**
@@ -280,14 +313,15 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('exceeds the maximum length of 1500 bytes', $this->badRequestMessage($client, $url));
+        self::assertStringContainsString('exceeds the maximum length of 1500 bytes', $this->badRequest($client, $url)->getMessage());
     }
 
     /**
      * Level H holds at most 1273 bytes in byte mode (lowercase text; uppercase
      * would use the denser alphanumeric mode), below the default
      * max_text_length (1500): text that passes the length check but exceeds the
-     * QR capacity must be a client error, not an HTTP 500.
+     * QR capacity must be a client error, not an HTTP 500. The chillerlan
+     * exception is kept as the previous one.
      */
     public function testPngTextExceedingQrCapacityReturns400(): void
     {
@@ -296,7 +330,9 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('too long for error correction level "H"', $this->badRequestMessage($client, $url));
+        $badRequest = $this->badRequest($client, $url);
+        self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
+        self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
     }
 
     public function testSvgTextExceedingQrCapacityReturns400(): void
@@ -306,7 +342,9 @@ final class PHPQRCodeControllerTest extends WebTestCase
         $client->request('GET', $url);
 
         self::assertSame(400, $client->getResponse()->getStatusCode());
-        self::assertStringContainsString('too long for error correction level "H"', $this->badRequestMessage($client, $url));
+        $badRequest = $this->badRequest($client, $url);
+        self::assertStringContainsString('too long for error correction level "H"', $badRequest->getMessage());
+        self::assertInstanceOf(QRCodeDataException::class, $badRequest->getPrevious());
     }
 
     public function testTextAtQrCapacityIsRendered(): void

@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\DependencyInjection\Compiler;
 
-use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -26,6 +26,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class AccessRoleRequiresSecurityPass implements CompilerPassInterface
 {
+    /**
+     * @throws InvalidConfigurationException `phpqrcode.access.role` is set without SecurityBundle
+     */
     public function process(ContainerBuilder $container): void
     {
         if (!$container->hasParameter('phpqrcode.access.role') || null === $container->getParameter('phpqrcode.access.role')) {

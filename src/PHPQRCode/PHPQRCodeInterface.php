@@ -13,11 +13,77 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode;
 
+use chillerlan\QRCode\Data\QRCodeDataException;
+use chillerlan\QRCode\QRCodeException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Renders a QR code into a cacheable inline HTTP response.
+ *
+ * In 8.x the only input it rejects is text that does not fit the error
+ * correction level; an unknown $level and $size / $margin out of range still
+ * render (normalized), but are deprecated and rejected in 9.0. The bundle's own
+ * exceptions implement
+ * {@see \jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException}.
+ */
 interface PHPQRCodeInterface
 {
+    /**
+     * Renders $text as a PNG image (`image/png`).
+     *
+     * @param string $text       the content; any byte string, at most what fits
+     *                           the error correction level (2953 bytes at "L",
+     *                           1273 at "H" in byte mode)
+     * @param string $level      error correction level L, M, Q or H (case
+     *                           insensitive); another value is deprecated since
+     *                           8.3 and falls back to "L" (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $size       module size in pixels, 1-50; another value is
+     *                           deprecated since 8.3 and clamped (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $margin     quiet zone in modules, 0-75; another value is
+     *                           deprecated since 8.3 and clamped (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $back_color background color as 0xRRGGBB
+     * @param int    $fore_color foreground color as 0xRRGGBB
+     *
+     * @throws QRCodeDataException      $text does not fit the error correction
+     *                                  level (passes through from
+     *                                  chillerlan/php-qrcode; 9.0 wraps it)
+     * @throws QRCodeException          any other failure of chillerlan/php-qrcode
+     *                                  (not expected with the bundle's options)
+     * @throws UnexpectedValueException chillerlan/php-qrcode did not return the
+     *                                  image bytes (invariant guard)
+     */
     public function generatePNG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response;
 
+    /**
+     * Renders $text as an SVG image (`image/svg+xml`).
+     *
+     * @param string $text       the content; any byte string, at most what fits
+     *                           the error correction level (2953 bytes at "L",
+     *                           1273 at "H" in byte mode)
+     * @param string $level      error correction level L, M, Q or H (case
+     *                           insensitive); another value is deprecated since
+     *                           8.3 and falls back to "L" (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $size       module size in pixels, 1-50; another value is
+     *                           deprecated since 8.3 and clamped (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $margin     quiet zone in modules, 0-75; another value is
+     *                           deprecated since 8.3 and clamped (9.0 throws an
+     *                           InvalidArgumentException)
+     * @param int    $back_color background color as 0xRRGGBB
+     * @param int    $fore_color foreground color as 0xRRGGBB
+     *
+     * @throws QRCodeDataException      $text does not fit the error correction
+     *                                  level (passes through from
+     *                                  chillerlan/php-qrcode; 9.0 wraps it)
+     * @throws QRCodeException          any other failure of chillerlan/php-qrcode
+     *                                  (not expected with the bundle's options)
+     * @throws UnexpectedValueException chillerlan/php-qrcode did not return the
+     *                                  image bytes (invariant guard)
+     */
     public function generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response;
 }

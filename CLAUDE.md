@@ -40,7 +40,8 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 ## Conventions
 
 - Test suites: `unit` (`tests/PHPQRCode`, `tests/DependencyInjection`,
-  `tests/Controller`, `tests/FinalityConventionTest.php`) and `integration`
+  `tests/Controller`, `tests/FinalityConventionTest.php`,
+  `tests/ExceptionContractTest.php`) and `integration`
   (`tests/PHPQRCodeControllerTest.php`, boots a test kernel and drives the HTTP
   routes). `composer test` = unit; `composer test-integration` = integration.
 - `composer-unused.php` ignores `symfony/yaml` and `ext-gd` (real but
@@ -80,6 +81,26 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   lower the level; fix findings. An `ignoreErrors` entry is allowed only for a
   finding that is correct by design, scoped by `identifier` and `path`, with
   the reason as a comment.
+- Exceptions: the bundle throws only its own exceptions, all under one base
+  interface (`Exception\PHPQRCodeException extends Throwable`). Each concrete
+  class is `final` and extends the SPL or Symfony exception it replaces, with
+  the same short name (`Exception\BadRequestHttpException extends` Symfony's,
+  so the class still carries the HTTP status); keep the message of an existing
+  exception in a minor. HTTP exceptions only in the controller, never in the
+  service; configuration errors at container build
+  (`Exception\InvalidConfigurationException` in a compiler pass).
+  `tests/ExceptionContractTest.php` sweeps every `throw new` in `src/` and the
+  `@throws` of the public API; never throw `\Exception`, a bare SPL or a
+  framework exception. chillerlan/php-qrcode is an implementation detail, but
+  its exceptions pass through the service unwrapped in 8.x (its
+  `QRCodeDataException` is final, so a wrapper would break existing `catch`
+  blocks); document them with `@throws`; 9.0 wraps them with `$previous`. PHPStan
+  checks `@throws` (`missingCheckedExceptionInThrows`, `tooWideThrowType`) for
+  `PHPQRCodeException` and `chillerlan\QRCode\QRCodeException`; tests are
+  exempt by one scoped `ignoreErrors` entry. No silent fallback: an input the
+  service normalizes (unknown level, size/margin out of range) raises a
+  silenced `E_USER_DEPRECATED` ("Since jonasarts/phpqrcode-bundle X.Y: …") and
+  throws in the next major; the controller never passes such an input.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
   deprecations on 8.4/8.5, so those lowest combinations are excluded).

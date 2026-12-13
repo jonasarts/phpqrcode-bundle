@@ -14,11 +14,13 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle\Controller;
 
 use chillerlan\QRCode\Data\QRCodeDataException;
+use chillerlan\QRCode\QRCodeException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\BadRequestHttpException;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\UnexpectedValueException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -30,6 +32,13 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/qr')]
 class PHPQRCodeController extends AbstractController
 {
+    /**
+     * Largest quiet zone the service renders. The routes and
+     * `phpqrcode.default.margin` accept up to 100 (BC; 9.0 lowers that to 75),
+     * which renders the same image as 75.
+     */
+    private const int RENDERED_MAX_MARGIN = 75;
+
     public function __construct(
         private readonly PHPQRCodeInterface $qr,
         private readonly string $defaultLevel,
@@ -40,6 +49,20 @@ class PHPQRCodeController extends AbstractController
     ) {
     }
 
+    /**
+     * Answers HTTP 400 (the bundle's BadRequestHttpException) when `?text=` is
+     * missing, not a string, empty, longer than `phpqrcode.limits.max_text_length` or too
+     * long for the level, or `size` / `margin` is out of range. With
+     * `phpqrcode.access.role` set, Symfony's access check runs first (login
+     * redirect, 401 or 403).
+     *
+     * A failure of the renderer is a server error (HTTP 500).
+     *
+     * @throws BadRequestHttpException
+     * @throws \Symfony\Component\Security\Core\Exception\AccessDeniedException
+     * @throws QRCodeException
+     * @throws UnexpectedValueException
+     */
     #[Route('/png/{level}/{size}/{margin}', name: 'qrcode_png', requirements: ['level' => 'L|M|Q|H', 'size' => '\d+', 'margin' => '\d+'])]
     public function getQRCodePNGAction(Request $request, string $level, int $size, int $margin): Response
     {
@@ -51,6 +74,21 @@ class PHPQRCodeController extends AbstractController
         return $this->qrResponse($request, 'png', $text, $level, $size, $margin);
     }
 
+    /**
+     * Renders with the configured defaults. Answers HTTP 400 (the bundle's
+     * BadRequestHttpException) when `?text=` is missing, not a string, empty,
+     * longer than `phpqrcode.limits.max_text_length` or too long for the
+     * configured level.
+     * With `phpqrcode.access.role` set, Symfony's access check runs first
+     * (login redirect, 401 or 403).
+     *
+     * A failure of the renderer is a server error (HTTP 500).
+     *
+     * @throws BadRequestHttpException
+     * @throws \Symfony\Component\Security\Core\Exception\AccessDeniedException
+     * @throws QRCodeException
+     * @throws UnexpectedValueException
+     */
     #[Route('/png', name: 'qrcode_png_default')]
     public function getQRCodePNGwDefaultsAction(Request $request): Response
     {
@@ -61,6 +99,20 @@ class PHPQRCodeController extends AbstractController
         return $this->qrResponse($request, 'png', $text, $this->defaultLevel, $this->defaultSize, $this->defaultMargin);
     }
 
+    /**
+     * Answers HTTP 400 (the bundle's BadRequestHttpException) when `?text=` is
+     * missing, not a string, empty, longer than `phpqrcode.limits.max_text_length` or too
+     * long for the level, or `size` / `margin` is out of range. With
+     * `phpqrcode.access.role` set, Symfony's access check runs first (login
+     * redirect, 401 or 403).
+     *
+     * A failure of the renderer is a server error (HTTP 500).
+     *
+     * @throws BadRequestHttpException
+     * @throws \Symfony\Component\Security\Core\Exception\AccessDeniedException
+     * @throws QRCodeException
+     * @throws UnexpectedValueException
+     */
     #[Route('/svg/{level}/{size}/{margin}', name: 'qrcode_svg', requirements: ['level' => 'L|M|Q|H', 'size' => '\d+', 'margin' => '\d+'])]
     public function getQRCodeSVGAction(Request $request, string $level, int $size, int $margin): Response
     {
@@ -72,6 +124,21 @@ class PHPQRCodeController extends AbstractController
         return $this->qrResponse($request, 'svg', $text, $level, $size, $margin);
     }
 
+    /**
+     * Renders with the configured defaults. Answers HTTP 400 (the bundle's
+     * BadRequestHttpException) when `?text=` is missing, not a string, empty,
+     * longer than `phpqrcode.limits.max_text_length` or too long for the
+     * configured level.
+     * With `phpqrcode.access.role` set, Symfony's access check runs first
+     * (login redirect, 401 or 403).
+     *
+     * A failure of the renderer is a server error (HTTP 500).
+     *
+     * @throws BadRequestHttpException
+     * @throws \Symfony\Component\Security\Core\Exception\AccessDeniedException
+     * @throws QRCodeException
+     * @throws UnexpectedValueException
+     */
     #[Route('/svg', name: 'qrcode_svg_default')]
     public function getQRCodeSVGwDefaultsAction(Request $request): Response
     {
@@ -93,11 +160,19 @@ class PHPQRCodeController extends AbstractController
     }
 
     /**
-     * Read and validate the ?text= query parameter (required, DoS-bounded).
+     * Read and validate the ?text= query parameter (required, string,
+     * DoS-bounded). Read via all(): InputBag::getString() would throw Symfony's
+     * BadRequestException for an array (`?text[]=`) instead of the bundle's.
+     *
+     * @throws BadRequestHttpException
      */
     private function resolveText(Request $request): string
     {
-        $text = $request->query->getString('text');
+        $text = $request->query->all()['text'] ?? '';
+
+        if (!\is_string($text)) {
+            throw new BadRequestHttpException('Parameter "text" must be a string.');
+        }
 
         if (\strlen($text) > $this->maxTextLength) {
             throw new BadRequestHttpException(sprintf('Parameter "text" exceeds the maximum length of %d bytes.', $this->maxTextLength));
@@ -114,6 +189,8 @@ class PHPQRCodeController extends AbstractController
 
     /**
      * Clamp/whitelist the numeric route parameters.
+     *
+     * @throws BadRequestHttpException
      */
     private function assertValidParams(int $size, int $margin): void
     {
@@ -128,12 +205,20 @@ class PHPQRCodeController extends AbstractController
 
     /**
      * Render the QR code; text that does not fit the requested ECC level (e.g.
-     * more than 1273 bytes at level H) is a client error, not an HTTP 500.
+     * more than 1273 bytes at level H) is a client error, not an HTTP 500. A
+     * margin above 75 is passed as 75 (same image), so an accepted request
+     * never triggers the service's out-of-range deprecation.
      *
      * @param 'png'|'svg' $format
+     *
+     * @throws BadRequestHttpException  $text does not fit the level
+     * @throws QRCodeException          any other failure of chillerlan/php-qrcode
+     * @throws UnexpectedValueException chillerlan/php-qrcode did not return the image bytes
      */
     private function renderQrCode(string $format, string $text, string $level, int $size, int $margin): Response
     {
+        $margin = min($margin, self::RENDERED_MAX_MARGIN);
+
         try {
             return 'png' === $format
                 ? $this->qr->generatePNG($text, $level, $size, $margin)
@@ -150,6 +235,10 @@ class PHPQRCodeController extends AbstractController
      * same QR code), not byte-identical markup across bundle versions.
      *
      * @param 'png'|'svg' $format
+     *
+     * @throws BadRequestHttpException
+     * @throws QRCodeException
+     * @throws UnexpectedValueException
      */
     private function qrResponse(Request $request, string $format, string $text, string $level, int $size, int $margin): Response
     {

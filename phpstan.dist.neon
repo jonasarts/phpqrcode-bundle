@@ -7,7 +7,20 @@ parameters:
     paths:
         - src
         - tests
+    # The error surface is part of the API: every method documents, with @throws, the
+    # bundle's own exceptions and those of chillerlan/php-qrcode it passes through (8.x).
+    exceptions:
+        check:
+            missingCheckedExceptionInThrows: true
+            tooWideThrowType: true
+        checkedExceptionClasses:
+            - jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException
+            - chillerlan\QRCode\QRCodeException
     ignoreErrors:
+        # Tests let the exceptions reach PHPUnit, which is where they are expected.
+        -
+            identifier: missingType.checkedException
+            path: tests/*
         # Framework glue: MicroKernelTrait invokes configureContainer() via
         # reflection. Older PHPStan reports it as unused, newer versions don't,
         # hence reportUnmatched: false.

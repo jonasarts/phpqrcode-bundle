@@ -14,10 +14,10 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\PHPQRCodeBundle\Tests\DependencyInjection\Compiler;
 
 use jonasarts\Bundle\PHPQRCodeBundle\DependencyInjection\Compiler\AccessRoleRequiresSecurityPass;
+use jonasarts\Bundle\PHPQRCodeBundle\Exception\InvalidConfigurationException;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCodeBundle;
 use PHPUnit\Framework\TestCase;
 use stdClass;
-use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**

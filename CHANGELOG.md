@@ -7,13 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Own exceptions under one base interface,
+  `jonasarts\Bundle\PHPQRCodeBundle\Exception\PHPQRCodeException`:
+  `BadRequestHttpException`, `InvalidConfigurationException` and
+  `UnexpectedValueException`. Every exception the bundle throws itself
+  implements it, so one `catch` (or one check in an exception listener)
+  handles them all. The user docs have an Exceptions section (class, parent,
+  when) and list what passes through.
+- The public API documents what it throws (`@throws` on `PHPQRCodeInterface`,
+  `PHPQRCode` and the route actions), and the valid argument ranges of
+  `generatePNG()` / `generateSVG()`. PHPStan checks the `@throws` of every
+  method for the bundle's exceptions and those of chillerlan/php-qrcode;
+  `tests/ExceptionContractTest.php` sweeps every `throw new` in `src/`.
+
 ### Changed
 
 - PHPStan analyses `src` and `tests` on level `max` (was: level 8). The PNG
   and SVG renderers check that chillerlan/php-qrcode returned the image bytes
-  (its `render()` is declared `mixed`) and throw an `UnexpectedValueException`
-  otherwise, instead of passing an unchecked value to the response; the test
-  code is typed accordingly.
+  (its `render()` is declared `mixed`) and throw the bundle's
+  `Exception\UnexpectedValueException` otherwise, instead of passing an
+  unchecked value to the response; the test code is typed accordingly.
+- The routes reject a request with `Exception\BadRequestHttpException` (was
+  Symfony's `BadRequestHttpException`), the compiler pass for
+  `phpqrcode.access.role` without SecurityBundle fails with
+  `Exception\InvalidConfigurationException` (was Symfony's). Each extends the
+  Symfony class thrown before, with the same message, so the HTTP status (400),
+  existing `catch` blocks and exception listeners keep working; only code that
+  compares the exact class (`$e::class === …`) notices the change.
+- An array in `?text=` (`?text[]=a`) is rejected with the bundle's
+  `BadRequestHttpException` ("Parameter "text" must be a string.") instead of
+  Symfony's `BadRequestException` from `InputBag::getString()`; the response
+  stays HTTP 400.
+- The routes pass a `margin` above 75 (they accept up to 100) to the service as
+  75, which renders the same image as before, so an accepted request never
+  triggers the new margin deprecation.
+
+### Deprecated
+
+- Passing an unknown error correction level to `generatePNG()` /
+  `generateSVG()` (it still falls back to `L`), a `size` outside 1–50 or a
+  `margin` outside 0–75 (still clamped to the nearest bound) triggers a
+  silenced `E_USER_DEPRECATED`; 9.0 throws an `InvalidArgumentException`. The
+  bundle's routes and configuration never pass such a value.
+- Planned for 9.0: the exceptions of chillerlan/php-qrcode no longer pass
+  through `generatePNG()` / `generateSVG()`; they are wrapped in the bundle's
+  own exceptions, with the chillerlan exception as the previous one (text that
+  does not fit the level: `Exception\InvalidArgumentException` instead of
+  `chillerlan\QRCode\Data\QRCodeDataException`). They are not wrapped in 8.x
+  because `QRCodeDataException` is final: no wrapper could extend it, so
+  existing `catch` blocks for it would break.
 
 ## [8.2.0] - 2026-11-29
 

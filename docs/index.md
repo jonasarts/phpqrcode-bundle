@@ -10,6 +10,7 @@ Usage
 -----
 
 * [Using the bundle](02-basic-usage.md)
+* [Exceptions](02-basic-usage.md#exceptions)
 
 Development
 -----------

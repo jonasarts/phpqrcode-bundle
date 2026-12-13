@@ -22,6 +22,7 @@
             <directory>tests/DependencyInjection</directory>
             <directory>tests/Controller</directory>
             <file>tests/FinalityConventionTest.php</file>
+            <file>tests/ExceptionContractTest.php</file>
         </testsuite>
         <!-- Integration tests: boot the TestKernel and exercise the HTTP routes -->
         <testsuite name="integration">
