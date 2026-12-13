@@ -49,7 +49,13 @@ final class FinalAnnotationTest extends TestCase
             self::fail('probe subclass was not created');
         }
 
-        return array_values($loader->checkAnnotations(new ReflectionClass($subclass), $subclass));
+        $deprecations = [];
+        foreach ($loader->checkAnnotations(new ReflectionClass($subclass), $subclass) as $deprecation) {
+            self::assertIsString($deprecation);
+            $deprecations[] = $deprecation;
+        }
+
+        return $deprecations;
     }
 
     /**

@@ -20,6 +20,7 @@ use chillerlan\QRCode\QROptions;
 use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\Output\QRMarkupSVGWithBackground;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
+use UnexpectedValueException;
 
 /**
  * PHP QR Code service.
@@ -73,9 +74,7 @@ class PHPQRCode implements PHPQRCodeInterface
         $options['bgColor'] = $this->hexToRgb($back_color);
         $options['imageTransparent'] = false;
 
-        $body = (new QRCode(new QROptions($options)))->render($text);
-
-        return $this->toResponse($body, 'image/png', 'qrcode.png');
+        return $this->toResponse($this->render($options, $text), 'image/png', 'qrcode.png');
     }
 
     public function generateSVG(string $text, string $level = 'Q', int $size = 4, int $margin = 3, int $back_color = 0xFFFFFF, int $fore_color = 0x000000): Response
@@ -88,9 +87,7 @@ class PHPQRCode implements PHPQRCodeInterface
         $options['drawLightModules'] = false;
         $options['bgColor'] = $this->hexToString($back_color);
 
-        $body = (new QRCode(new QROptions($options)))->render($text);
-
-        return $this->toResponse($body, 'image/svg+xml', 'qrcode.svg');
+        return $this->toResponse($this->render($options, $text), 'image/svg+xml', 'qrcode.svg');
     }
 
     /**
@@ -167,6 +164,23 @@ class PHPQRCode implements PHPQRCodeInterface
     private function hexToString(int $color): string
     {
         return sprintf('#%06x', $color & 0xFFFFFF);
+    }
+
+    /**
+     * Renders $text with chillerlan/php-qrcode. With raw output (no base64, no
+     * GD resource) render() returns the image bytes; its declared return type is
+     * mixed, so anything else is a programming error here.
+     *
+     * @param array<string, mixed> $options
+     */
+    private function render(array $options, string $text): string
+    {
+        $body = (new QRCode(new QROptions($options)))->render($text);
+        if (!is_string($body)) {
+            throw new UnexpectedValueException(sprintf('chillerlan/php-qrcode rendered %s instead of the image bytes.', get_debug_type($body)));
+        }
+
+        return $body;
     }
 
     /**

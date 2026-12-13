@@ -76,6 +76,10 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   dependencies are deprecation-free (PHP 8.3). `require-dev` pins
   `masterminds/html5: ^2.7.5` for that reason: older versions (pulled in by
   `symfony/dom-crawler` with lowest deps) raise a deprecation on PHP 8.3.
+- PHPStan runs on `level: max` over `src` and `tests`. Never add a baseline or
+  lower the level; fix findings. An `ignoreErrors` entry is allowed only for a
+  finding that is correct by design, scoped by `identifier` and `path`, with
+  the reason as a comment.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies (both suites load Symfony; Symfony 7.0 raises vendor
   deprecations on 8.4/8.5, so those lowest combinations are excluded).

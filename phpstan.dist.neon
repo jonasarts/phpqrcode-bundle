@@ -1,5 +1,5 @@
 parameters:
-    level: 8
+    level: max
     # the supported range, so syntax newer than the floor is reported
     phpVersion:
         min: 80300

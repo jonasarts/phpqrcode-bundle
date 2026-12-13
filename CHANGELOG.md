@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PHPStan analyses `src` and `tests` on level `max` (was: level 8). The PNG
+  and SVG renderers check that chillerlan/php-qrcode returned the image bytes
+  (its `render()` is declared `mixed`) and throw an `UnexpectedValueException`
+  otherwise, instead of passing an unchecked value to the response; the test
+  code is typed accordingly.
+
 ## [8.2.0] - 2026-11-29
 
 ### Added

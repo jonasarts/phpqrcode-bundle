@@ -23,12 +23,15 @@ final class QRMarkupSVGWithBackgroundTest extends TestCase
 {
     private function render(mixed $bgColor): string
     {
-        return (new QRCode(new QROptions([
+        $svg = (new QRCode(new QROptions([
             'outputInterface' => QRMarkupSVGWithBackground::class,
             'outputBase64' => false,
             'drawLightModules' => false,
             'bgColor' => $bgColor,
         ])))->render('test');
+        self::assertIsString($svg);
+
+        return $svg;
     }
 
     public function testValidColorDrawsBackgroundRect(): void

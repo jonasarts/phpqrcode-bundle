@@ -182,8 +182,8 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the quality gates (PHPStan,
-`composer rector-check`, `composer cs-check`, …) on PHP 8.4, and both suites on
+`.github/workflows/ci.yml` runs the quality gates (PHPStan on level `max` over
+`src/` and `tests/`, `composer rector-check`, `composer cs-check`, …) on PHP 8.4, and both suites on
 this matrix:
 
 | PHP | highest deps | lowest deps |

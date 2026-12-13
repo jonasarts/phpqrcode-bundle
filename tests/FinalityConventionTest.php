@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
+use SplFileInfo;
 
 /**
  * Class finality convention (CLAUDE.md): every concrete class in src/ is final,
@@ -35,12 +36,13 @@ final class FinalityConventionTest extends TestCase
         $src = __DIR__.'/../src';
         $checked = 0;
 
+        /** @var SplFileInfo $file */
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
             if ('php' !== $file->getExtension()) {
                 continue;
             }
 
-            $relative = substr((string) $file->getPathname(), \strlen($src) + 1, -4);
+            $relative = substr($file->getPathname(), \strlen($src) + 1, -4);
             $class = 'jonasarts\Bundle\PHPQRCodeBundle\\'.str_replace('/', '\\', $relative);
 
             if (!class_exists($class)) {
